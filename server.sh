@@ -18,4 +18,5 @@ trap 'kill $GATEWAY 2>/dev/null' EXIT
 
 # rs-sdk ships modified game content, so the upstream checksum check must be off.
 # NODE_TICKRATE (ms per tick, default 400) can be lowered for faster gameplay.
-cd engine && BUILD_VERIFY=false bun run start
+# WORLD_FEED: live positions and chat for the rs-world 3D viewer.
+cd engine && BUILD_VERIFY=false WORLD_FEED=true bun run start

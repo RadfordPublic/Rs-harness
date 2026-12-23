@@ -21,3 +21,6 @@ bots/**/DONE
 # Local server output, and the separate rs-world checkout
 /server.log
 /rs-world/
+
+# Highlight reel output (tools/highlights)
+/highlights/

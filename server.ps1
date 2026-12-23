@@ -18,5 +18,7 @@ Start-Process powershell -WorkingDirectory "$PWD\gateway" -ArgumentList '-NoExit
 # rs-sdk ships modified game content, so the upstream checksum check must be off.
 # NODE_TICKRATE (ms per tick, default 400) can be lowered for faster gameplay.
 $env:BUILD_VERIFY = 'false'
+# Live positions and chat for the rs-world 3D viewer (world.ps1).
+$env:WORLD_FEED = 'true'
 Set-Location engine
 bun run start

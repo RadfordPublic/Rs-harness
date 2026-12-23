@@ -36,15 +36,16 @@ export function helpers(bot: BotActions, sdk: BotSDK) {
         return r.success;
     }
 
-    // Click through a dialog, picking the first option matching any of `prefer`.
+    // Click through a dialog, picking the first option matching any of `prefer`. Returns everything that was said.
     async function chat(prefer: RegExp[] = []) {
-        let closedFor = 0;
+        let closedFor = 0, said = '';
         for (let i = 0; i < 80; i++) {
             const d = sdk.getState()?.dialog;
             // Pages can be a tick or two apart (mesbox, inv changes), so only stop after a quiet spell.
-            if (!d?.isOpen) { if (++closedFor >= 4) return; await sdk.waitForTicks(1); continue; }
+            if (!d?.isOpen) { if (++closedFor >= 4) return said; await sdk.waitForTicks(1); continue; }
             closedFor = 0;
             if (d.isWaiting) { await sdk.waitForTicks(1); continue; }
+            said += ` ${d.text || (d.allComponents ?? []).map(c => c.text).join(' ')}`;   // the headless client leaves `text` empty
             const pick = d.options.length > 1 && prefer.length
                 ? d.options.find(o => prefer.some(p => p.test(o.text)))
                 : undefined;
@@ -53,6 +54,7 @@ export function helpers(bot: BotActions, sdk: BotSDK) {
             await sdk.sendClickDialog(pick ? pick.index : d.options[0]?.index ?? 0);
             await sdk.waitForTicks(1);
         }
+        return said;
     }
 
     async function talk(npc: RegExp, prefer: RegExp[] = []) {
@@ -105,5 +107,20 @@ export function helpers(bot: BotActions, sdk: BotSDK) {
         return there();
     }
 
-    return { pos, count, has, freeSlots, messages, walk, chat, talk, climb, scan, tollGate };
+    // The dusty key gate in Taverley Dungeon (2924, 9803) is a wall on the west edge of its tile: outside is x >= 2924,
+    // the dragons' and hellhounds' side x <= 2923. The pathfinder treats it as an ordinary door, so walks never cross it.
+    async function dustyGate(goIn: boolean) {
+        const me = () => sdk.getState()!.player;
+        const from = goIn ? 2924 : 2923;
+        for (let i = 0; i < 3 && !(me().worldX === from && me().worldZ === 9803); i++) await bot.walkTo(from, 9803, 0);
+        const gate = (await sdk.scanNearbyLocs(4)).find(l => l.x === 2924 && l.z === 9803);
+        if (!gate) { await scan('no gate'); return false; }
+        if (goIn) await bot.useItemOnLoc(/^dusty key$/i, gate);
+        else await bot.interactLoc(gate, 1);
+        await sdk.waitForCondition(() => (me().worldX < 2924) === goIn, 8_000).catch(() => {});
+        console.log(`gate ${goIn ? 'in' : 'out'}: ${pos()} | ${messages().slice(-1).join('')}`);
+        return (me().worldX < 2924) === goIn;
+    }
+
+    return { pos, count, has, freeSlots, messages, walk, chat, talk, climb, scan, tollGate, dustyGate };
 }

@@ -10,7 +10,7 @@ How sam got there is in [MAX_SAM.md](MAX_SAM.md).
 
 | Bot | Combat | Skills at 99 | Coins | Last doing |
 |---|---|---|---|---|
-| sam | 126 | All except Slayer (1) | 3.4M | King Black Dragon (`kbd_loop.sh`), 353 kills |
+| sam | 126 | All except Slayer (48 and climbing) | 3.4M | Slayer tasks (`slayer_loop.sh`), King Black Dragon between (`kbd_loop.sh`) |
 | samherb | 126 | Melee, HP, Prayer (Herblore 89) | 1.0M | Green dragons (`dragon_loop.sh`), 19,354 kills, 0 deaths |
 | test1 | 126 | Melee, HP, Prayer, Mining, Herblore, Runecraft (Smithing 97) | 166k | Herb and potion loop (`herb/loop.sh`) |
 | samrange | 109 | Ranged, Defence, HP, Prayer | 9.5M | Taverley chaos druids (`druid_loop.sh`) |
@@ -44,7 +44,8 @@ How sam got there is in [MAX_SAM.md](MAX_SAM.md).
 
 ## Next (suggestions, not decided)
 
-1. **Slayer for sam**, the only skill left. It is new in this SDK and needs a new script.
+1. **Priest in Peril for sam.** `slayer_loop.sh` trains Slayer from Vannaka's tasks now, but the Slayer Tower (and the
+   abyssal whip, at 85) is behind that quest and there's no script for it. Task spots: `bots/shared/slayer_tasks.ts`.
 2. **Turn stock into gp:** samherb's green hides and nature runes suit sam's craft-and-alch run (`hides_loop.sh`).
 3. **samherb's body armour:** a rune platebody needs Dragon Slayer, so the rune chainbody is its best until it does the quest.
 

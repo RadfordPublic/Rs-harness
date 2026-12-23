@@ -156,20 +156,11 @@ await runScript(async ({ bot, sdk }) => {
         await h.climb('up', /ladder/i);
     }
 
-    // The gate (2924, 9803) is a wall on the west edge of its tile: outside is x >= 2924, the dragons' side x <= 2923.
-    // The pathfinder treats it as an ordinary door, so walks never cross it on their own.
     let inside = false;
     async function crossGate(goIn: boolean) {
-        const from = goIn ? GATE.x : GATE.x - 1;
-        for (let i = 0; i < 3 && !(me().worldX === from && me().worldZ === GATE.z); i++) await bot.walkTo(from, GATE.z, 0);
-        const gate = (await sdk.scanNearbyLocs(4)).find(l => l.x === GATE.x && l.z === GATE.z);
-        if (!gate) { await h.scan('no gate'); return false; }
-        if (goIn) await bot.useItemOnLoc(KEY, gate);
-        else await bot.interactLoc(gate, 1);
-        await sdk.waitForCondition(() => goIn ? me().worldX < GATE.x : me().worldX >= GATE.x, 8_000).catch(() => {});
+        const ok = await h.dustyGate(goIn);
         inside = me().worldX < GATE.x;
-        console.log(`gate ${goIn ? 'in' : 'out'}: ${h.pos()} | ${h.messages().slice(-1).join('')}`);
-        return inside === goIn;
+        return ok;
     }
 
     // Taverley's Altar of Guthix, a short walk north of the dungeon ladder.
