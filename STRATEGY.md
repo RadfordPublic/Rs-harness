@@ -38,7 +38,7 @@ How sam got there is in [MAX_SAM.md](MAX_SAM.md).
 
 ## Before restarting
 
-1. Check free space on C:. Two of the three long outages came from a full disk.
+1. Check free space on C:. A full disk broke test1 on 31 October, sam on 28 November and the server on 1 December.
 2. Start `server.ps1`, then one client per bot (`client.ps1 <bot>`), then the loops.
 3. Watch the first round of each loop. None has been run on the December rs-sdk update yet.
 
