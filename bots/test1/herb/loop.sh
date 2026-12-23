@@ -16,7 +16,7 @@ for i in 1 2 3; do
   stopped && exit 0
   [ -f $D/.done_ritual ] && break
   echo "=== $(date) druidic_ritual try $i"
-  run $D/druidic_ritual.ts 2>&1 | tee $D/ritual.log | grep -vE "DEBUG|BotSDK"
+  run bots/shared/druidic_ritual.ts 2>&1 | tee $D/ritual.log | grep -vE "DEBUG|BotSDK"
   grep -q "QUEST COMPLETE" $D/ritual.log && touch $D/.done_ritual
   sleep 10
 done

@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Lobsters for Elvarg, all in Catherby: Harry's shop (net, lobster pot), net/bait spots to train,
 // cage spots for lobsters, range and bank next door. XP is in tenths in fishing.struct and 25x here:

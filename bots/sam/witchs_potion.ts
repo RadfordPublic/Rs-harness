@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Witch's Potion. Run all, or one step with STEP=<name>:
 //   bank | newt | start | onion | rat | burn | finish | scan

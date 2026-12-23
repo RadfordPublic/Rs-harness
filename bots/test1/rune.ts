@@ -1,7 +1,7 @@
 import { existsSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { runScript } from '../../sdk/runner';
-import { helpers, type Pt } from './lib';
+import { helpers, type Pt } from '../shared/lib';
 
 // test1: rune armour for another bot (default: rune full helm + rune kiteshield for sam = 5 bars = 5 runite ore + 40 coal).
 //   TO=samherb PRODUCTS="Rune full helm,Rune chainbody"   who gets it, and what (Smithing 97: no platebody/legs)

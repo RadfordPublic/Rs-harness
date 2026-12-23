@@ -1,6 +1,6 @@
 import { join } from 'path';
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Spare anti-dragon shields ("Dragonfire shield" here) for the other dragon bots, then gifts.
 // duke_horacio.rs2 only checks the inventory and worn slots, so: bank our own, ask the Duke, drop it,

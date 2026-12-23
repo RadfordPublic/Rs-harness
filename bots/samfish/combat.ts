@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // White wolves on the mountain killed samfish at combat 3. This gets enough levels to survive the crossing.
 //   STEP=cows   kill Lumbridge cows, training the lowest of Attack/Strength/Defence until all reach GOAL (default 30)

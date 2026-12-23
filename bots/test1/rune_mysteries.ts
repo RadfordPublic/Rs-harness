@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Rune Mysteries: Duke (Lumbridge L1) -> Sedridor (Wizards' Tower basement)
 // -> Aubury (Varrock) -> Sedridor. Run all, or STEP=duke|sedridor|aubury|finish|scan.

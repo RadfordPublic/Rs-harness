@@ -11,7 +11,26 @@ export function helpers(bot: BotActions, sdk: BotSDK) {
     const freeSlots = () => 28 - sdk.getInventory().length;
     const messages = () => sdk.getState()!.gameMessages.map(m => m.text);
 
+    // Al Kharid sits behind the toll gate (3268, 3227/3228). The pathfinder won't pay the 10gp,
+    // so any walk that crosses it goes to the gate, opens it and says yes first.
+    const inKharid = (p: Pt) => p.x >= 3268 && p.z >= 3110 && p.z <= 3330;
+    async function crossGate() {
+        const me = () => sdk.getState()!.player;
+        const inside = inKharid({ x: me().worldX, z: me().worldZ });
+        for (let i = 0; i < 6 && !(await bot.walkTo(inside ? 3269 : 3266, 3228, 1)).success; i++);
+        const gate = (await sdk.scanNearbyLocs(5)).find(l => /gate/i.test(l.name) && l.x === 3268);
+        if (!gate) throw new Error(`toll gate not found from ${pos()}`);
+        await bot.interactLoc(gate, 1);
+        await sdk.waitForCondition(s => s.dialog.isOpen, 5_000).catch(() => {});
+        await chat([/^yes, ok/i]);
+        await sdk.waitForCondition(s => (s.player.worldX >= 3268) !== inside, 10_000).catch(() => {});
+        if ((me().worldX >= 3268) === inside) throw new Error(`toll gate: still ${inside ? 'in' : 'outside'} Al Kharid (coins ${count(/^coins$/i)})`);
+        console.log(`through the toll gate: ${pos()}`);
+    }
+
     async function walk(t: Pt, label: string, tolerance = 3) {
+        const p = sdk.getState()!.player;
+        if (p.level === 0 && inKharid({ x: p.worldX, z: p.worldZ }) !== inKharid(t)) await crossGate();
         const r = await bot.walkTo(t.x, t.z, tolerance);
         console.log(`walk ${label}: ${r.success ? 'ok' : r.message} now ${pos()}`);
         return r.success;
@@ -39,15 +58,18 @@ export function helpers(bot: BotActions, sdk: BotSDK) {
     async function talk(npc: RegExp, prefer: RegExp[] = []) {
         const r = await bot.talkTo(npc);
         console.log(`talk ${npc}: ${r.success ? 'ok' : r.message}`);
-        if (r.success) await chat(prefer);
-        return r.success;
+        // talkTo can give up just before a slow dialog opens, so give it a few more ticks.
+        const opened = r.success || await sdk.waitForCondition(s => s.dialog.isOpen, 3_000).then(() => true, () => false);
+        if (opened) await chat(prefer);
+        return opened;
     }
 
     async function climb(dir: 'up' | 'down', name = /ladder|staircase/i) {
-        const opt = dir === 'up' ? /climb-up/i : /climb-down/i;
+        const opt = dir === 'up' ? /(climb|walk)[- ]up/i : /(climb|walk)[- ]down/i;
         const locs = await sdk.scanNearbyLocs(15);
+        // Nearest reachable one first; a closer staircase behind a wall is a common trap.
         const stairs = locs.filter(l => name.test(l.name) && l.optionsWithIndex.some(o => opt.test(o.text)))
-            .sort((a, b) => a.distance - b.distance)[0];
+            .sort((a, b) => Number(b.reachable !== false) - Number(a.reachable !== false) || a.distance - b.distance)[0];
         if (!stairs) { console.log(`nothing to climb ${dir}`); return false; }
         const before = sdk.getState()!.player;
         await bot.interactLoc(stairs, opt);
@@ -65,5 +87,23 @@ export function helpers(bot: BotActions, sdk: BotSDK) {
         console.log('npcs:', sdk.getNearbyNpcs().map(n => `${n.name}@${n.x},${n.z}`).slice(0, 20).join(', '));
     }
 
-    return { pos, count, has, freeSlots, messages, walk, chat, talk, climb, scan };
+    // Cross the Al Kharid toll gate (x 3268, z 3227-3228; x >= 3268 is the Al Kharid side) towards
+    // `side`, paying the border guard 10gp from the inventory. The walk to the gate can already
+    // land on the far side, so check before paying.
+    async function tollGate(side: 'east' | 'west') {
+        const there = () => (sdk.getState()!.player.worldX >= 3268) === (side === 'east');
+        if (there()) return true;
+        await walk({ x: side === 'east' ? 3267 : 3268, z: 3227 }, 'toll gate', 1);
+        if (there()) return true;
+        if (count(/^coins$/i) < 10) { console.log('toll gate: need 10gp in the inventory'); return false; }
+        const gate = (await sdk.scanNearbyLocs(5)).find(l => /^gate$/i.test(l.name));
+        if (!gate) { await scan('no toll gate', 5); return false; }
+        await bot.interactLoc(gate, /open/i);
+        await chat([/^yes, ok/i]);
+        await sdk.waitForCondition(() => there(), 10_000).catch(() => {});
+        console.log(`toll gate: now ${pos()}`);
+        return there();
+    }
+
+    return { pos, count, has, freeSlots, messages, walk, chat, talk, climb, scan, tollGate };
 }

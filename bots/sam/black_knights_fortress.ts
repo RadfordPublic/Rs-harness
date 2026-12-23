@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Black Knights' Fortress (needs 12 QP). Run all, or one step with STEP=<name>:
 //   cabbage | amik | money | chainbody | helm | grill | hole | leave | finish | scan

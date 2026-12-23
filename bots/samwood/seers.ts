@@ -1,9 +1,9 @@
 import { runScript } from '../../sdk/runner';
 import { Spells } from '../../sdk/spells';
 import type { BankItem } from '../../sdk/types';
-import { helpers, type Pt } from './lib';
+import { helpers, type Pt } from '../shared/lib';
 
-// Phases 2-4 of the alch plan (see lab_log.md), based at Seers' Village:
+// Phases 2-4 of the alch plan, based at Seers' Village:
 //   fletch  - flax -> bow strings, and Fletching to 70 with the best bow each level allows,
 //             strung for double XP. Strung bows are banked to alch later.
 //   yanille - take every banked strung bow (as notes) and all coins to the Magic Guild, alternate

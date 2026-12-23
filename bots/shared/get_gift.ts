@@ -1,8 +1,10 @@
-import { runScript } from '../../../sdk/runner';
+import { runScript } from '../../sdk/runner';
 
 // Waits at Edgeville bank and takes sam's gift (sam runs: STEP=give TO=samherb bots/sam/spare_shields.ts),
 // then wears whatever EQUIP names (comma-separated item names).
+//   FROM=sam EQUIP="Dragonfire shield" bun --env-file=bots/<bot>/bot.env bots/shared/get_gift.ts
 const EDGE_BANK = { x: 3094, z: 3491 };
+const FROM = process.env.FROM ?? 'sam';   // who is handing it over
 const EQUIP = (process.env.EQUIP ?? 'Dragonfire shield,Rune longsword').split(',').map(n => new RegExp(`^${n.trim()}$`, 'i'));
 
 await runScript(async ({ bot, sdk }) => {
@@ -11,8 +13,8 @@ await runScript(async ({ bot, sdk }) => {
         await bot.walkTo(EDGE_BANK.x, EDGE_BANK.z, 3, { timeout: 15 * 60_000 });
     const until = Date.now() + 60 * 60_000;
     while (Date.now() < until) {
-        if (!sdk.findNearbyPlayer(/^sam$/i)) { await sdk.waitForTicks(10); continue; }
-        const t = await bot.trade('sam', { want: [], requestTimeout: 60_000, timeout: 90_000, retryOnBusy: true });
+        if (!sdk.findNearbyPlayer(new RegExp(`^${FROM}$`, 'i'))) { await sdk.waitForTicks(10); continue; }
+        const t = await bot.trade(FROM, { want: [], requestTimeout: 60_000, timeout: 90_000, retryOnBusy: true });
         console.log(`trade: ${t.success} ${t.message ?? ''}`);
         if (t.success) break;
         await sdk.waitForTicks(5);

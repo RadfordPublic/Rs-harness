@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Pickpockets in Falador until we hold GOAL coins (default 2100: the Lady Lumbridge costs 2000).
 // Men/women until Thieving 40, then guards (30gp each, pickpocket.dbrow). XP is 25x here.

@@ -14,7 +14,7 @@ import type { BotSDK } from '../../sdk';
 // buy: buys only what is on sale right now (bid PRICE, default 5), collects, banks. Unfilled bids are cancelled.
 //
 // Library use from another script (bot already near Varrock, inventory with room for notes + coins):
-//   import { geBuy } from '../shared/ge';
+//   import { geBuy } from '../shared/ge';   // banks the inventory first when it's too full to collect
 //   await geBuy(bot, sdk, [{ re: /^shark$/i, amount: 200 }]);   // returns { name: bought }
 
 export type Want = { re: RegExp; amount: number | 'all' };
@@ -104,10 +104,14 @@ export async function geBuy(bot: BotActions, sdk: BotSDK, wants: Want[], price =
     if (!plan.length) { console.log('buy: nothing on sale'); return {}; }
     const coinsHeld = () => sdk.getInventory().filter(i => COINS.test(i.name)).reduce((n, i) => n + i.count, 0);
     const need = plan.reduce((n, p) => n + p.qty * price, 0);
-    if (coinsHeld() < need) {
+    // Claims need inventory room (up to 12 offers, noted). With a full pack they stay on the exchange and hold their
+    // slot: the KBD loop lost one slot a round that way until 401 buys failed on no_slot.
+    const cramped = 28 - sdk.getInventory().length < 13;
+    if (cramped || coinsHeld() < need) {
         await bankHere(bot, sdk);
+        if (cramped) for (const it of sdk.getInventory().filter(i => !COINS.test(i.name))) await bot.depositItem(it, -1);
         const c = sdk.getBankItems().find(b => COINS.test(b.name));
-        if (c) await bot.withdrawItem(c, Math.min(c.count, need - coinsHeld()));
+        if (c && coinsHeld() < need) await bot.withdrawItem(c, Math.min(c.count, need - coinsHeld()));
         await bot.closeBank();
     }
     await openGE(bot);

@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Trains Attack/Strength/Defence on Lumbridge cows, always the lowest of the three,
 // until each reaches TARGET (default 20). Stops early if HP gets low.

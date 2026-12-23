@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Agility laps. Gnome Stronghold course until Agility 52, then the Wilderness course (level 52, ~50 Wilderness).
 // Each obstacle: nearest loc with that name + option, wait for the Agility XP drop. Eats sharks under 50 HP.

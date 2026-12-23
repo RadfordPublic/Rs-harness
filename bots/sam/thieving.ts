@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Thieving to TARGET on the Knights of Ardougne (East Ardougne market, 84.3 XP each, stuns hit for ~3).
 // Walks from wherever sam is, takes sharks from the north Ardougne bank, eats under 50 HP, restocks there.

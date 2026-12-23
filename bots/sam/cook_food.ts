@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Turns banked raw beef (left over from the cow farm) into food: withdraw N raw beef at Draynor,
 // cook it on the Port Sarim range. Also grabs the cheese spawn in Aggie's house for Witch's House.

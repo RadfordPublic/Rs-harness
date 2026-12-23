@@ -1,6 +1,6 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
-import { readFileSync, writeFileSync, existsSync } from 'fs';
+import { helpers } from '../shared/lib';
+import { loadProgress, saveProgress } from '../shared/progress';
 import { join } from 'path';
 
 // Lost City (quest_zanaris). Steps run in order from STEP (default start):
@@ -21,7 +21,7 @@ import { join } from 'path';
 const ORDER = ['start', 'knife', 'shamus', 'bank', 'boat', 'dungeon', 'axe', 'spirit', 'branch', 'exit', 'home', 'diamond', 'zanaris', 'jakut', 'leave'];
 // Resumes from lost_city_progress.json (the last finished step) unless STEP is given.
 const PROGRESS = join(import.meta.dir, 'lost_city_progress.json');
-const saved: { done?: string } = existsSync(PROGRESS) ? JSON.parse(readFileSync(PROGRESS, 'utf-8')) : {};
+const saved = loadProgress<{ done?: string }>(PROGRESS, {});
 const FROM = process.env.STEP ?? (saved.done ? ORDER[ORDER.indexOf(saved.done) + 1] ?? 'finished' : 'start');
 const ONLY = !!process.env.ONLY;
 const FOOD = Number(process.env.FOOD ?? 20);
@@ -332,7 +332,7 @@ await runScript(async ({ bot, sdk }) => {
         console.log(`== ${s} == ${h.pos()} hp ${me().hp}`);
         await steps[s]();
         if (s === 'jakut' && !sdk.getEquipment().some(e => /^dragon longsword$/i.test(e.name))) throw new Error('dragon longsword not wielded');
-        writeFileSync(PROGRESS, JSON.stringify({ done: s, at: new Date().toISOString() }));
+        saveProgress(PROGRESS, { done: s, at: new Date().toISOString() });
     }
     console.log('end:', h.pos(), '| worn', sdk.getEquipment().map(e => e.name).join(', '));
 }, { timeout: 120 * 60_000 });

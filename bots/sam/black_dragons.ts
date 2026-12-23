@@ -1,7 +1,7 @@
 import { runScript } from '../../sdk/runner';
-import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { join } from 'path';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
+import { loadProgress, saveProgress } from '../shared/progress';
 import { geBuy } from '../shared/ge';
 
 // Black dragons in Taverley Dungeon, behind the dusty-key gate (2924, 9803). Only two spawn here,
@@ -50,8 +50,8 @@ await runScript(async ({ bot, sdk }) => {
     const me = () => sdk.getState()!.player;
     sdk_z = () => me().worldZ;
     const prayer = () => sdk.getSkill('Prayer')!;
-    const p: Progress = existsSync(PROGRESS) ? JSON.parse(readFileSync(PROGRESS, 'utf-8')) : { kills: 0, hides: 0, trips: 0, deaths: 0 };
-    const save = () => writeFileSync(PROGRESS, JSON.stringify(p, null, 2));
+    const p = loadProgress<Progress>(PROGRESS, { kills: 0, hides: 0, trips: 0, deaths: 0 });
+    const save = () => saveProgress(PROGRESS, p);
     const hideCount = () => h.count(/dragonhide$/i);
     // 2026-10-30: sam died walking out with no food, and the next trip went on as if nothing happened.
     const deathMsgs = () => h.messages().filter(m => /you are dead/i.test(m)).length;

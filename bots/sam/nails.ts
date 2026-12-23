@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Steel nails for the Lady Lumbridge (Dragon Slayer needs 12: 4 per plank). Nobody sells them, and
 // smithing them needs Smithing 34 (2 per steel bar), so this trains Mining/Smithing on the way.

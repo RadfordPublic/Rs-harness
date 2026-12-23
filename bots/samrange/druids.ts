@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from '../test1/herb/lib';
+import { helpers } from '../shared/lib';
 
 // samrange (Ranged 99, Defence 1): chaos druids in Taverley Dungeon for herbs. The herbs go to test1 on the GE
 // for prayer potions. Bows are two-handed (no anti-dragon shield), so dragons are out.
@@ -17,12 +17,13 @@ const LADDER = { x: 2884, z: 3397 };
 const DRUIDS = { x: 2933, z: 9849 };
 const LOWE = { x: 3232, z: 3423 };
 const ARROWS = /^(bronze|iron|steel|mithril|adamant|rune) arrow$/i;
+const GOOD_ARROWS = /^(steel|mithril|adamant|rune) arrow$/i;
 const BOW = /^(magic|oak) shortbow$/i;
 const MAGIC_BOW = /^magic shortbow$/i;   // fires up to rune arrows; the oak only up to steel
 const FOOD = /^(shrimps|anchovies|trout|salmon|lobster|tuna|swordfish|shark)$/i;
 const LOOT = /^(herb|.* leaf|.*weed|kwuarm|cadantine|lantadyme|avantoe|dwarf weed|torstol|snapdragon|toadflax|harralander|tarromin|marrentill|law rune|nature rune|uncut .*)$/i;
 const KEEP = /^((magic|oak) shortbow|dragon vambraces|dragonhide (chaps|body)|(bronze|iron|steel|mithril|adamant|rune) arrow)$/i;   // coins stay in the bank (lost on death)
-const RESTOCK = Number(process.env.RESTOCK ?? 250);   // bank() runs the Lowe's step below this many arrows
+const RESTOCK = Number(process.env.RESTOCK ?? 250);   // bank() runs the Lowe's step below this many steel-or-better arrows
 const SHOP_MIN_GP = 2000;
 const MAX_ARROW_PRICE = Number(process.env.MAX_ARROW_PRICE ?? 150);   // Lowe's price climbs steeply as its stock drops (1011 arrows cost 57k)
 // Longrange: Ranged is 99, so the XP goes to Defence (tank build). STYLE=rapid for kill speed.
@@ -37,6 +38,7 @@ await runScript(async ({ bot, sdk }) => {
     const hp = () => sdk.getSkill('Hitpoints')!.level, maxHp = () => sdk.getSkill('Hitpoints')!.baseLevel;
     const worn = (re: RegExp) => sdk.getEquipment().filter(e => re.test(e.name)).reduce((n, e) => n + (e.count ?? 1), 0);
     const arrows = () => h.count(ARROWS) + worn(ARROWS);
+    const goodArrows = () => h.count(GOOD_ARROWS) + worn(GOOD_ARROWS);
     const underground = () => me().worldZ > 9000;
     let kills = 0, herbs = 0, shopTried = false;
     const badPiles = new Set<string>();   // ground piles we failed to reach (behind a wall): don't loop on them
@@ -73,11 +75,11 @@ await runScript(async ({ bot, sdk }) => {
         if (f) await bot.withdrawItem(f, Math.min(FOOD_N, f.count));
         const banked = sdk.getBankItems().filter(i => /^herb$/i.test(i.name)).reduce((n, i) => n + i.count, 0);
         const gp = sdk.getBankItems().find(i => /^coins$/i.test(i.name));
-        if (arrows() < RESTOCK && !shopTried && gp && gp.count >= SHOP_MIN_GP) {
+        if (goodArrows() < RESTOCK && !shopTried && gp && gp.count >= SHOP_MIN_GP) {
             shopTried = true;   // once per run: Lowe's stock is limited and refills slowly
-            await bot.withdrawItem(gp, gp.count);
+            await bot.withdrawItem(gp, Math.min(gp.count, 100_000));   // coins are lost on death
             await bot.closeBank();
-            console.log(`arrows ${arrows()} < ${RESTOCK}: shopping with ${h.count(/^coins$/i)} gp`);
+            console.log(`good arrows ${goodArrows()} < ${RESTOCK}: shopping with ${h.count(/^coins$/i)} gp`);
             await shop();
             return;
         }
@@ -95,6 +97,7 @@ await runScript(async ({ bot, sdk }) => {
         const magic = worn(MAGIC_BOW) > 0;
         for (const name of SHOP_ARROWS.filter(n => magic || /^(steel|iron|bronze)/.test(n))) {   // the price climbs as the stock drops: small lots, stop above MAX_ARROW_PRICE
             const re = new RegExp(`^${name}$`, 'i');
+            if (!GOOD_ARROWS.test(name) && arrows() >= RESTOCK) break;   // bronze and iron only when nearly out
             for (let i = 0; i < 40; i++) {
                 const st = sdk.getState()!.shop.shopItems.find(s => re.test(s.name));
                 if (!st || st.buyPrice > MAX_ARROW_PRICE) { console.log(`${name}: stock ${st?.count ?? 0} at ${st?.buyPrice ?? '?'} gp, stopping`); break; }

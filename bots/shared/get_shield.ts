@@ -27,11 +27,11 @@ await runScript(async ({ bot, sdk }) => {
     }
     console.log('walk draynor', (await bot.walkTo(3092, 3244, 2)).message);
     await bot.openBank();
-    for (const [re, n] of [[/^adamant full helm$/i, 1], [/^shark$/i, 20], [/^jail key$/i, 1]] as const) {
+    for (const [re, n] of [[/^adamant full helm$/i, 1], [/^shark$/i, 20], [/^rune full helm$/i, 1], [/^jail key$/i, 1]] as const) {
         const it = sdk.getBankItems().find(i => re.test(i.name)); if (it) await bot.withdrawItem(it, n);
     }
     await bot.closeBank();
-    for (const re of [/anti-dragon/i, /^adamant full helm$/i, /^dragon longsword$/i, /^rune platebody$/i, /^rune platelegs$/i]) {
+    for (const re of [/^(anti-dragon|dragonfire) shield$/i, /^adamant full helm$/i, /^dragon longsword$/i, /^rune platebody$/i, /^rune platelegs$/i]) {
         const it = sdk.findInventoryItem(re); if (it) await bot.equipItem(it);
     }
     console.log('worn:', sdk.getEquipment().map(e => e.name).join(', '), '| inv:', inv());

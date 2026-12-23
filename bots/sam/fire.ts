@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers, type Pt } from '../samwood/lib';
+import { helpers, type Pt } from '../shared/lib';
 
 // sam Firemaking at Seers': chop the best log Firemaking allows, burn the whole load in a line, repeat to LEVEL.
 const LEVEL = Number(process.env.LEVEL ?? 99);

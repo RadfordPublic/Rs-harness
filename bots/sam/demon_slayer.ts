@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Demon Slayer. Run all, or one step with STEP=<name>:
 //   gypsy | prysin | rovin | drain | traiborn | bones | silverlight | delrith | scan

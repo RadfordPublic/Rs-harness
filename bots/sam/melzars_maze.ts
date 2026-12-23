@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Melzar's Maze (Dragon Slayer map piece 1), Rimmington. STEP=<name>:
 //   enter | floor | climb | scan

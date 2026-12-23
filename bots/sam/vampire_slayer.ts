@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Vampire Slayer. Run all, or one step with STEP=<name>:
 //   morgan | hammer | harlow | count | scan

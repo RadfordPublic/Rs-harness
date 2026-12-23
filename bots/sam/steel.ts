@@ -2,7 +2,7 @@ import { existsSync, rmSync } from 'fs';
 import { join } from 'path';
 import { runScript } from '../../sdk/runner';
 import { Spells } from '../../sdk/spells';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // sam: Mining + Smithing on steel (MAX_SAM.md). Mining Guild iron + coal -> Falador furnace -> Falador east bank;
 // every ANVIL_AT banked bars, Varrock west anvil: steel platelegs (<48) / platebodies, high alched on the spot.

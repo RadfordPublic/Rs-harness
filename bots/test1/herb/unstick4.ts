@@ -1,5 +1,5 @@
 import { runScript } from '../../../sdk/runner';
-import { helpers } from '../lib';
+import { helpers } from '../../shared/lib';
 // Through the members gate (3131/3132, 9917) heading south, then the Edgeville ladder and bank.
 await runScript(async ({ bot, sdk }) => {
     const h = helpers(bot, sdk);

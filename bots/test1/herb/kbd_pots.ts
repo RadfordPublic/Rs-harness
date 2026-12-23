@@ -1,5 +1,5 @@
 import { runScript } from '../../../sdk/runner';
-import { helpers, type Pt } from './lib';
+import { helpers, type Pt } from '../../shared/lib';
 
 // Potions for sam's King Black Dragon trips (prayer potions come from brew.ts).
 //   super attack   = irit + eye of newt        (eye of newt + pestle from Jatix, Taverley)

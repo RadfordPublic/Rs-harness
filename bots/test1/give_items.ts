@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Hand sam banked items (noted) at Edgeville bank. ITEMS="irit leaf:420,guam leaf:30,vial of water:420"
 const EDGE_BANK = { x: 3094, z: 3491 };

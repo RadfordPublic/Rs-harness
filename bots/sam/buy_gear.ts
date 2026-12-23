@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Rune platebody from Oziach (Edgeville) and rune platelegs (+ optional rune longsword) from Scavvo,
 // upstairs in the Champions' Guild (Varrock, 32 QP). Coins come from Edgeville bank; wears what it buys.

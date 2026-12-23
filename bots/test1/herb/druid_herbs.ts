@@ -1,7 +1,7 @@
 import { runScript } from '../../../sdk/runner';
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'fs';
 import { join } from 'path';
-import { helpers } from './lib';
+import { helpers } from '../../shared/lib';
+import { loadProgress, saveProgress } from '../../shared/progress';
 
 // Kills the chaos druids in Edgeville Dungeon for herbs (drop tables/chaos_druid.rs2), training
 // the lowest of Att/Str/Def. Loots herbs, vials of water, snape grass, limpwurt, runes, coins, gems;
@@ -27,17 +27,8 @@ type Progress = { kills: number; looted: Record<string, number>; banked: Record<
 
 await runScript(async ({ bot, sdk }) => {
     const h = helpers(bot, sdk);
-    // A full C: drive once left herb_progress.json empty and every run died on JSON.parse for weeks.
-    // Read leniently (keep the bad file aside) and save via tmp + rename so a failed write can't truncate it.
-    const p: Progress = { kills: 0, looted: {}, banked: {}, trips: 0 };
-    if (existsSync(PROGRESS)) {
-        try { Object.assign(p, JSON.parse(readFileSync(PROGRESS, 'utf-8'))); }
-        catch (e) { console.log(`progress file unreadable (${e}); starting fresh`); try { renameSync(PROGRESS, `${PROGRESS}.bad`); } catch {} }
-    }
-    const save = () => {
-        try { writeFileSync(`${PROGRESS}.tmp`, JSON.stringify(p, null, 2) + '\n'); renameSync(`${PROGRESS}.tmp`, PROGRESS); }
-        catch (e) { console.log(`progress save failed: ${e}`); }
-    };
+    const p = loadProgress<Progress>(PROGRESS, { kills: 0, looted: {}, banked: {}, trips: 0 });
+    const save = () => saveProgress(PROGRESS, p);
     const lvl = (s: string) => sdk.getSkill(s)?.baseLevel ?? 1;
     const xp = (s: string) => sdk.getSkill(s)?.experience ?? 0;
     const me = () => sdk.getState()!.player;

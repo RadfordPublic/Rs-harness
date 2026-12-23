@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Black d'hide for samrange: bank -> Al Kharid tanner -> needle on the leather -> bank the pieces at Al Kharid.
 // Vambraces (1 leather) and chaps (2) need Ranged 70; the body (3) also needs Defence 40.

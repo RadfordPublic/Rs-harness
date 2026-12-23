@@ -1,8 +1,8 @@
 import { runScript } from '../../sdk/runner';
 import { helpers } from './lib';
 
-// After a death: put the banked rune platebody + platelegs back on (bank where sam stands, or Edgeville).
-//   bun --env-file=bots/sam/bot.env bots/sam/wear_rune.ts
+// Put the banked rune platebody + platelegs on (bank where the bot stands, or Edgeville). Any bot; after a death or a gift.
+//   bun --env-file=bots/<bot>/bot.env bots/shared/wear_rune.ts
 const WEAR = [/^rune platebody$/i, /^rune platelegs$/i];
 
 await runScript(async ({ bot, sdk }) => {

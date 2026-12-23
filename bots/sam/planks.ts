@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Three wooden planks for the Lady Lumbridge. Off Crandor, the only plank spawns are in the
 // Wilderness (~level 18): (3148, 3671), (3154, 3659), (3154, 3670), (3171, 3680), (3182, 3669).

@@ -62,7 +62,7 @@ bun sdk/cli.ts mybotname                    # check position, inventory, skills
 | Path | What |
 |---|---|
 | `rs-sdk/` | Upstream rs-sdk (submodule). Don't edit it here. |
-| `bots/<name>/` | Your bot scripts and `lab_log.md`, tracked in git. `bot.env` is gitignored. |
+| `bots/<name>/` | Your bot scripts, tracked in git. `bot.env` is gitignored. |
 | `tools/bots-sync.ts` | `save` copies `rs-sdk/bots` to `bots/`; `restore` copies the other way but keeps files that are newer in `rs-sdk/bots`. Logs, progress and flag files are not copied. |
 | `setup.*` / `play.*` / `client.*` / `server.*` / `watch.*` | Setup, launch Claude, start a headless client, run a local server, open a bot in your browser. |
 | `share.*` | Share your local server with friends over Tailscale. |

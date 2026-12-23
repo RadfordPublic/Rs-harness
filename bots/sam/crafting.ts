@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Crafting 34 -> 63 (dragonhide bodies) on the ~490 banked cowhides, all in Al Kharid:
 // bank -> tanner (hard leather, 3gp/hide) -> needle on hard leather = hard leather body (35xp, x25)

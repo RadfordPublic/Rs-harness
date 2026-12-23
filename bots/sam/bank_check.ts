@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Print the bank. BANK=x,z picks which one to walk to (default Yanille).
 const [bx, bz] = (process.env.BANK ?? '2612,3092').split(',').map(Number);

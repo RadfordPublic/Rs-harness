@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 // Bank everything at Edgeville, take GP coins for Lowe's arrows (train.ts buys them from the inventory).
 const GP = Number(process.env.GP ?? 20_000);
 await runScript(async ({ bot, sdk }) => {

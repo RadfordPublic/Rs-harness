@@ -1,9 +1,9 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // One magic shortbow (Fletching 80) for samrange, from the magic trees south of Seers' (by the Sorcerer's Tower).
 //   STEP=make            Seers' bank -> chop one magic log -> knife -> bow string -> bank at Seers'
-//   STEP=give TO=samrange  carry the bow to Edgeville bank and trade it (receiver: samrange/get_gift.ts FROM=samwood)
+//   STEP=give TO=samrange  carry the bow to Edgeville bank and trade it (receiver: shared/get_gift.ts FROM=samwood)
 // Walk back afterwards with give.ts STEP=back.
 const STEP = process.env.STEP ?? 'make';
 const TO = process.env.TO ?? 'samrange';

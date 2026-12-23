@@ -1,6 +1,6 @@
 import { runScript } from '../../sdk/runner';
 import { Spells } from '../../sdk/spells';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Magic 35 -> 64 so a Wizard's mind bomb (+2, +2%) lifts sam to the Magic Guild's 66 (the door checks
 // the boosted level) for its nature runes (1000 stock, 20gp). Cheapest XP here is Curse (29xp, x25)
