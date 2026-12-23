@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Loops round the imp spawns between Rimmington and Lumbridge killing imps (and one rat)
 // until we hold everything Witch's Potion and Imp Catcher still need: the four beads,

@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Kills the chaos druids in Taverley Dungeon until we hold LAWS law runes (drop tables/chaos_druid.rs2:
 // 2 laws at 7/128). Needed for Telekinetic Grab on Wormbrain's map piece (Dragon Slayer).

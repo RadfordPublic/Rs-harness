@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 // Accept test1's essence trade at Edgeville bank (test1 requests, sam serves), then bank it.
 const MINUTES = Number(process.env.MINUTES ?? 50);
 await runScript(async ({ bot, sdk }) => {

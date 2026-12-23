@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Cheap survivability for the green dragon trips: fill the empty armour slots on ~1100gp.
 // Real upgrades (adamant platebody 12.8k, rune platebody 65k at Oziach, rune legs 64k at the

@@ -1,6 +1,7 @@
 import { runScript } from '../../sdk/runner';
 import type { BotActions } from '../../sdk/actions';
 import type { BotSDK } from '../../sdk';
+import { loadProgress } from './progress';
 
 // Fleet supply sharing through the Grand Exchange (Varrock west bank), replacing trade handovers.
 // Suppliers list surplus at 1gp; consumers bid a little higher and still pay the resting 1gp
@@ -10,11 +11,11 @@ import type { BotSDK } from '../../sdk';
 //   buy:  bun --env-file=bots/sam/bot.env bots/shared/ge.ts MODE=buy ITEMS="^shark$:200,^prayer potion\(4\)$:20"
 //   list: ... MODE=status
 // ITEMS: comma-separated "regex:amount" (case-insensitive item name; amount a number or "all").
-// sell: withdraws as notes from the bank there, merges with any open offer of the same item, lists at PRICE (1).
-// buy: buys only what is on sale right now (bid PRICE, default 5), collects, banks. Unfilled bids are cancelled.
+// sell: withdraws as notes from the bank there, merges with any open offer of the same item, lists at PRICE (own choice, else 1).
+// buy: buys only what is on sale right now (bid PRICE, default 50), collects, banks. Unfilled bids are cancelled.
 //
 // Library use from another script (bot already near Varrock, inventory with room for notes + coins):
-//   import { geBuy } from '../shared/ge';
+//   import { geBuy } from '../shared/ge';   // banks the inventory first when it's too full to collect
 //   await geBuy(bot, sdk, [{ re: /^shark$/i, amount: 200 }]);   // returns { name: bought }
 
 export type Want = { re: RegExp; amount: number | 'all' };
@@ -51,8 +52,9 @@ async function collect(bot: BotActions, sdk: BotSDK) {
     if (st?.offers.some(o => o.items > 0 || o.coins > 0)) await bot.collectGE();
 }
 
-/** Lists banked surplus at `price` each. Returns { name: listed }. */
-export async function geSell(bot: BotActions, sdk: BotSDK, wants: Want[], keep = 0, price = 1) {
+/** Lists banked surplus at `price` each, or at what the bot itself chose (tools/social.ts), else 1gp. Returns { name: listed }. */
+export async function geSell(bot: BotActions, sdk: BotSDK, wants: Want[], keep = 0, price?: number) {
+    const chosen: Record<string, number> = loadProgress(`${import.meta.dir}/../${process.env.BOT_USERNAME}/prices_progress.json`, {});
     await bankHere(bot, sdk);
     for (const it of [...sdk.getInventory()]) await bot.depositItem(it, -1);
     const ids = new Map<number, string>();   // canonical (unnoted) id -> name
@@ -78,8 +80,9 @@ export async function geSell(bot: BotActions, sdk: BotSDK, wants: Want[], keep =
     for (const [id, name] of ids) {
         const qty = sdk.getInventory().filter(i => i.name === name).reduce((n, i) => n + i.count, 0);
         if (!qty) continue;
-        const r = await bot.placeGEOffer({ item: id, side: 'sell', quantity: qty, price });
-        console.log(`sell ${name} x${qty} @${price}: ${r.success ? 'listed' : `${r.reason} ${r.message}`}`);
+        const each = price ?? chosen[name.toLowerCase()] ?? 1;
+        const r = await bot.placeGEOffer({ item: id, side: 'sell', quantity: qty, price: each });
+        console.log(`sell ${name} x${qty} @${each}: ${r.success ? 'listed' : `${r.reason} ${r.message}`}`);
         if (r.success) listed[name] = qty;
         else if (r.reason === 'no_slot') break;
     }
@@ -92,7 +95,7 @@ export async function geSell(bot: BotActions, sdk: BotSDK, wants: Want[], keep =
 }
 
 /** Buys what is currently listed (up to each amount), bidding `price` each. Returns { name: bought }. Caller banks the notes. */
-export async function geBuy(bot: BotActions, sdk: BotSDK, wants: Want[], price = 5) {
+export async function geBuy(bot: BotActions, sdk: BotSDK, wants: Want[], price = 50) {
     const plan: { id: number; name: string; qty: number }[] = [];
     for (const w of wants) {
         const rows = (await sdk.getMarketItems(w.re.source.replace(/[\^$\\()]/g, '').replace(/\d+/g, '').trim(), { limit: 50 })).items;
@@ -104,10 +107,14 @@ export async function geBuy(bot: BotActions, sdk: BotSDK, wants: Want[], price =
     if (!plan.length) { console.log('buy: nothing on sale'); return {}; }
     const coinsHeld = () => sdk.getInventory().filter(i => COINS.test(i.name)).reduce((n, i) => n + i.count, 0);
     const need = plan.reduce((n, p) => n + p.qty * price, 0);
-    if (coinsHeld() < need) {
+    // Claims need inventory room (up to 12 offers, noted). With a full pack they stay on the exchange and hold their
+    // slot: the KBD loop lost one slot a round that way until 401 buys failed on no_slot.
+    const cramped = 28 - sdk.getInventory().length < 13;
+    if (cramped || coinsHeld() < need) {
         await bankHere(bot, sdk);
+        if (cramped) for (const it of sdk.getInventory().filter(i => !COINS.test(i.name))) await bot.depositItem(it, -1);
         const c = sdk.getBankItems().find(b => COINS.test(b.name));
-        if (c) await bot.withdrawItem(c, Math.min(c.count, need - coinsHeld()));
+        if (c && coinsHeld() < need) await bot.withdrawItem(c, Math.min(c.count, need - coinsHeld()));
         await bot.closeBank();
     }
     await openGE(bot);
@@ -135,9 +142,9 @@ if (import.meta.main) {
     const MODE = arg('MODE') ?? 'status';
     const wants = parseItems(arg('ITEMS') ?? '');
     await runScript(async ({ bot, sdk }) => {
-        if (MODE === 'sell') console.log(await geSell(bot, sdk, wants, Number(arg('KEEP') ?? 0), Number(arg('PRICE') ?? 1)));
+        if (MODE === 'sell') console.log(await geSell(bot, sdk, wants, Number(arg('KEEP') ?? 0), arg('PRICE') ? Number(arg('PRICE')) : undefined));
         else if (MODE === 'buy') {
-            console.log(await geBuy(bot, sdk, wants, Number(arg('PRICE') ?? 5)));
+            console.log(await geBuy(bot, sdk, wants, Number(arg('PRICE') ?? 50)));
             await bankHere(bot, sdk);
             for (const it of [...sdk.getInventory()]) await bot.depositItem(it, -1);
             await bot.closeBank();

@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Kills NPCs around an area and picks up talisman drops until every wanted talisman is held.
 //   NPCS='^(man|woman|imp)$' WANT='earth,mind' AREA=3222,3218 bun bots/test1/hunt_talismans.ts

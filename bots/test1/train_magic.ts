@@ -1,6 +1,6 @@
 import { runScript } from '../../sdk/runner';
 import { Spells } from '../../sdk/spells';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Wind Strike on the Lumbridge cows with test1's own air + mind runes, up to MAGIC_TARGET
 // (default 66, the Magic Guild's entry level). Banks first (any bank, they're global) for the

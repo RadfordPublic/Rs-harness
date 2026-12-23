@@ -1,6 +1,6 @@
 import { runScript } from '../../sdk/runner';
 import { Spells } from '../../sdk/spells';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Dragon Slayer. STEP=<name>:
 //   phase A: guildmaster | oziach | shield

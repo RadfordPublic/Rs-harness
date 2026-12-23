@@ -1,7 +1,8 @@
 import { runScript } from '../../sdk/runner';
-import { readFileSync, writeFileSync, existsSync, rmSync } from 'fs';
+import { readFileSync, existsSync, rmSync } from 'fs';
 import { join } from 'path';
-import { helpers } from './dragon_lib';
+import { helpers } from '../shared/lib';
+import { loadProgress, saveProgress } from '../shared/progress';
 
 // Copy of bots/sam/green_dragons.ts for samherb (shield + rune longsword + sharks from sam's spare_shields.ts).
 // Wilderness green dragons (~level 37 Wilderness, members). Only five spawn on this server, all at
@@ -44,8 +45,8 @@ await runScript(async ({ bot, sdk }) => {
     const h = helpers(bot, sdk);
     const me = () => sdk.getState()!.player;
     const xp = (s: string) => sdk.getSkill(s)?.experience ?? 0;
-    const p: Progress = existsSync(PROGRESS) ? JSON.parse(readFileSync(PROGRESS, 'utf-8')) : { kills: 0, hides: 0, buried: 0, trips: 0, deaths: 0 };
-    const save = () => writeFileSync(PROGRESS, JSON.stringify(p, null, 2));
+    const p = loadProgress<Progress>(PROGRESS, { kills: 0, hides: 0, buried: 0, trips: 0, deaths: 0 });
+    const save = () => saveProgress(PROGRESS, p);
     const report = () => `${p.kills} kills, ${p.hides} hides banked, ${p.buried} bones buried, ${p.deaths} deaths | hp ${me().hp} food ${h.count(FOOD_RE)}`;
 
     async function walkRoute(route: { x: number; z: number }[], label: string) {

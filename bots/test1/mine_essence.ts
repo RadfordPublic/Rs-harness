@@ -1,7 +1,7 @@
 import { existsSync, rmSync } from 'fs';
 import { join } from 'path';
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Mines rune essence via Aubury's teleport and banks it at Varrock east bank.
 // Runs until stopped: create bots/test1/STOP (checked after each bank visit), or kill it.

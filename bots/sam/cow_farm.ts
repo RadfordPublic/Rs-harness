@@ -1,7 +1,7 @@
 import { runScript } from '../../sdk/runner';
-import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
+import { loadProgress, saveProgress } from '../shared/progress';
 
 // Kills Lumbridge cows until GOAL kills (default 2000), burying bones on the spot and
 // banking cowhides + raw beef at Draynor. Progress is kept in cow_progress.json so a
@@ -35,10 +35,8 @@ const inPen = (x: number, z: number) => x >= 3242 && x <= 3265 && z >= 3255 && z
 
 await runScript(async ({ bot, sdk }) => {
     const h = helpers(bot, sdk);
-    const p: Progress = existsSync(PROGRESS)
-        ? JSON.parse(readFileSync(PROGRESS, 'utf-8'))
-        : { kills: 0, bankedHides: 0, bankedBeef: 0, buried: 0, trips: 0 };
-    const save = () => writeFileSync(PROGRESS, JSON.stringify(p, null, 2) + '\n');
+    const p = loadProgress<Progress>(PROGRESS, { kills: 0, bankedHides: 0, bankedBeef: 0, buried: 0, trips: 0 });
+    const save = () => saveProgress(PROGRESS, p);
     const lvl = (s: string) => sdk.getSkill(s)?.baseLevel ?? 1;
     const xp = (s: string) => sdk.getSkill(s)?.experience ?? 0;
     const combatXp = () => SKILLS.reduce((n, s) => n + xp(s), 0);

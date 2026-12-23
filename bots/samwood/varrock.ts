@@ -1,8 +1,8 @@
 import { runScript } from '../../sdk/runner';
 import { Spells } from '../../sdk/spells';
-import { helpers, type Pt } from './lib';
+import { helpers, type Pt } from '../shared/lib';
 
-// Phase 1 of the alch plan (see lab_log.md): raise gp by chopping yews near Varrock and
+// Phase 1 of the alch plan: raise gp by chopping yews near Varrock and
 // selling them to the general store, buy a staff of air + mind runes, and Wind Strike
 // Lumbridge cows to Magic 66 (Magic Guild entry). Steps run in order; each skips itself
 // once its goal is met.

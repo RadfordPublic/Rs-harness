@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 // Accept test1's trade (ITEMS names) at Edgeville bank (test1 requests, sam serves), then bank it.
 const MINUTES = Number(process.env.MINUTES ?? 50);
 const WANT = (process.env.ITEMS ?? 'rune essence').split(',').map(s => new RegExp(`^${s.split(':')[0]!.trim()}$`, 'i'));

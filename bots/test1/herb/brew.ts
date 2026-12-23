@@ -1,5 +1,5 @@
 import { runScript } from '../../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../../shared/lib';
 
 // Prayer potions for sam (Herblore 38): ranarr weed + vial of water -> ranarr potion (unf),
 // then unf + snape grass -> prayer potion(3). Works out of Falador west bank: snape grass only

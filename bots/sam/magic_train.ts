@@ -1,6 +1,6 @@
 import { runScript } from '../../sdk/runner';
 import { Spells } from '../../sdk/spells';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Buys air + mind runes from Betty (Port Sarim) and wind-strikes the nearby men until Magic TARGET
 // (default 33, Dragon Slayer's Telegrab requirement). XP is 25x here, so ~75 casts from 31 to 33.

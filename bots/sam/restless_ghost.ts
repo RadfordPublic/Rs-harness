@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // The Restless Ghost. Run all, or one step with STEP=<name>:
 //   aereck | urhney | ghost | skull | coffin | scan

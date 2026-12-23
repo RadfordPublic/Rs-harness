@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Kit sam out for samwood's seers.ts (MAX_SAM.md Woodcutting/Fletching): knife, 400 natures, a steel axe from Bob (Lumbridge).
 // Run from any bank sam can walk to (BANK=x,z, default Falador east).

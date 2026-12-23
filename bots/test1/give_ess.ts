@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Hand sam all banked rune essence (noted) and the body talisman at Edgeville bank, for sam's Runecraft phase.
 const EDGE_BANK = { x: 3094, z: 3491 };

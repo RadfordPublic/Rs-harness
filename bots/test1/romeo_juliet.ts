@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Romeo & Juliet. Run all, or one step with STEP=<name>:
 //   juliet | romeo | lawrence | berries | apothecary | potion | finish | scan

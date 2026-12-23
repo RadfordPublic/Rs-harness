@@ -1,7 +1,7 @@
 import { runScript } from '../../sdk/runner';
-import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { join } from 'path';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
+import { loadProgress, saveProgress } from '../shared/progress';
 import { geBuy } from '../shared/ge';
 
 // Black dragons in Taverley Dungeon, behind the dusty-key gate (2924, 9803). Only two spawn here,
@@ -50,8 +50,8 @@ await runScript(async ({ bot, sdk }) => {
     const me = () => sdk.getState()!.player;
     sdk_z = () => me().worldZ;
     const prayer = () => sdk.getSkill('Prayer')!;
-    const p: Progress = existsSync(PROGRESS) ? JSON.parse(readFileSync(PROGRESS, 'utf-8')) : { kills: 0, hides: 0, trips: 0, deaths: 0 };
-    const save = () => writeFileSync(PROGRESS, JSON.stringify(p, null, 2));
+    const p = loadProgress<Progress>(PROGRESS, { kills: 0, hides: 0, trips: 0, deaths: 0 });
+    const save = () => saveProgress(PROGRESS, p);
     const hideCount = () => h.count(/dragonhide$/i);
     // 2026-10-30: sam died walking out with no food, and the next trip went on as if nothing happened.
     const deathMsgs = () => h.messages().filter(m => /you are dead/i.test(m)).length;
@@ -156,20 +156,11 @@ await runScript(async ({ bot, sdk }) => {
         await h.climb('up', /ladder/i);
     }
 
-    // The gate (2924, 9803) is a wall on the west edge of its tile: outside is x >= 2924, the dragons' side x <= 2923.
-    // The pathfinder treats it as an ordinary door, so walks never cross it on their own.
     let inside = false;
     async function crossGate(goIn: boolean) {
-        const from = goIn ? GATE.x : GATE.x - 1;
-        for (let i = 0; i < 3 && !(me().worldX === from && me().worldZ === GATE.z); i++) await bot.walkTo(from, GATE.z, 0);
-        const gate = (await sdk.scanNearbyLocs(4)).find(l => l.x === GATE.x && l.z === GATE.z);
-        if (!gate) { await h.scan('no gate'); return false; }
-        if (goIn) await bot.useItemOnLoc(KEY, gate);
-        else await bot.interactLoc(gate, 1);
-        await sdk.waitForCondition(() => goIn ? me().worldX < GATE.x : me().worldX >= GATE.x, 8_000).catch(() => {});
+        const ok = await h.dustyGate(goIn);
         inside = me().worldX < GATE.x;
-        console.log(`gate ${goIn ? 'in' : 'out'}: ${h.pos()} | ${h.messages().slice(-1).join('')}`);
-        return inside === goIn;
+        return ok;
     }
 
     // Taverley's Altar of Guthix, a short walk north of the dungeon ladder.

@@ -1,7 +1,8 @@
 import { runScript } from '../../sdk/runner';
-import { readFileSync, writeFileSync, existsSync, rmSync, renameSync } from 'fs';
+import { readFileSync, existsSync, rmSync } from 'fs';
 import { join } from 'path';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
+import { loadProgress, saveProgress } from '../shared/progress';
 
 // King Black Dragon (level 276, 240 HP, respawn 150 ticks, stab def 70 vs slash/crush 90).
 // Route (server map data): the Wilderness ladder at (3017, 3849) drops straight to (3069, 10255) in the
@@ -48,13 +49,8 @@ await runScript(async ({ bot, sdk }) => {
     const h = helpers(bot, sdk);
     const me = () => sdk.getState()!.player;
     const inDungeon = () => me().worldZ > 10200 && me().worldZ < 10300 && me().worldX > 3000 && me().worldX < 3080;
-    // A full C: drive left kbd_progress.json empty on 2026-11-28 and every round after it died on JSON.parse.
-    const p: Progress = { kills: 0, trips: 0, deaths: 0, loot: {} };
-    if (existsSync(PROGRESS)) {
-        try { Object.assign(p, JSON.parse(readFileSync(PROGRESS, 'utf-8'))); }
-        catch (e) { console.log(`progress file unreadable (${e}); starting fresh`); try { renameSync(PROGRESS, `${PROGRESS}.bad`); } catch {} }
-    }
-    const save = () => writeFileSync(PROGRESS, JSON.stringify(p, null, 2));
+    const p = loadProgress<Progress>(PROGRESS, { kills: 0, trips: 0, deaths: 0, loot: {} });
+    const save = () => saveProgress(PROGRESS, p);
     const report = () => `${p.kills} kills, ${p.deaths} deaths | hp ${me().hp} food ${h.count(FOOD_RE)} pots ${h.count(POT_RE)} prayer ${prayer().level}`;
     const prayer = () => sdk.getSkill('Prayer')!;
 

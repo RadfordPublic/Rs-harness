@@ -1,0 +1,94 @@
+import { Database } from 'bun:sqlite';
+import { existsSync, readFileSync } from 'fs';
+
+// Reads what each bot has really achieved out of the server's own saves (read-only). Nothing here is self-reported by scripts
+// except the kill counters, which come from the bots' progress files.
+const ROOT = `${import.meta.dir}/../..`, SERVER = `${ROOT}/rs-sdk/server`, SCRIPTS = `${SERVER}/content/scripts`;
+
+export const SKILLS = ['Attack', 'Defence', 'Strength', 'Hitpoints', 'Ranged', 'Prayer', 'Magic', 'Cooking', 'Woodcutting', 'Fletching', 'Fishing',
+    'Firemaking', 'Crafting', 'Smithing', 'Mining', 'Herblore', 'Agility', 'Thieving', 'Slayer', '', 'Runecraft'];
+export const RARE = /^(abyssal whip|granite (maul|legs)|shield (left|right) half|dragon (med helm|chainbody|platelegs|plateskirt|spear)|half of a key|crystal key|clue scroll|casket|.*(party|h'ween) .*|santa hat|gilded .*|.* \([gt]\)|ranger boots|robin hood hat|dragonstone|mystic .*)$/i;
+
+export type Bot = { xp: Record<string, number>; levels: Record<string, number>; quests: string[]; rares: Record<string, number>; coins: number; counts: Record<string, number> };
+
+// Kill and catch counters worth showing: [bot, label, progress file, key]
+const COUNTERS: [string, string, string, string][] = [
+    ['sam', 'King Black Dragons', 'sam/kbd_progress.json', 'kills'],
+    ['sam', 'black dragons', 'sam/black_progress.json', 'kills'],
+    ['samherb', 'green dragons', 'samherb/dragon_progress.json', 'kills'],
+    ['test1', 'chaos druids', 'test1/herb/herb_progress.json', 'kills'],
+];
+
+const varpIds = () => new Map([...readFileSync(`${SERVER}/content/pack/varp.pack`, 'utf8').matchAll(/^(\d+)=(.+?)\r?$/gm)].map(m => [m[2]!, Number(m[1])]));
+
+function questList() {
+    const ids = varpIds();
+    const text = (f: string) => readFileSync(`${SCRIPTS}/${f}`, 'utf8');
+    const consts = new Map([...text('general/configs/quest.constant').matchAll(/^\^(\w+) = (\d+)/gm)].map(m => [m[1]!, Number(m[2])]));
+    const names = new Map([...text('player/interfaces/questlist.if').matchAll(/^\[(\w+)\]\r?\n(?:(?!\[).*\r?\n)*?text=(.+?)\r?$/gm)].map(m => [m[1]!, m[2]!]));
+    return [...text('general/scripts/quests.rs2').matchAll(/send_quest_progress_colour\(questlist:(\w+), %(\w+), \^(\w+)\)/g)]
+        .map(m => ({ name: names.get(m[1]!) ?? m[1]!, varp: ids.get(m[2]!), done: consts.get(m[3]!) }))
+        .filter((q): q is { name: string; varp: number; done: number } => q.varp !== undefined && !!q.done);
+}
+
+export function objNames() {
+    const names = new Map<string, string>();
+    for (const f of new Bun.Glob('**/*.obj').scanSync(SCRIPTS))
+        for (const m of readFileSync(`${SCRIPTS}/${f}`, 'utf8').matchAll(/^\[(\w+)\]\r?\n(?:(?!\[).*\r?\n)*?name=(.+?)\r?$/gm)) names.set(m[1]!, m[2]!);
+    return new Map([...readFileSync(`${SERVER}/content/pack/obj.pack`, 'utf8').matchAll(/^(\d+)=(.+?)\r?$/gm)].map(m => [Number(m[1]), names.get(m[2]!) ?? '']));
+}
+
+// Same curve as rs-sdk/server/engine/src/engine/entity/Player.ts (xp is stored x10).
+export function level(xp: number) {
+    let acc = 0, l = 1;
+    while (l < 99) { acc += Math.floor(l + 2 ** (l / 10) * 300); if (xp < Math.floor(acc / 4) * 10) break; l++; }
+    return l;
+}
+
+// Layout: rs-sdk/server/engine/src/engine/entity/PlayerLoading.ts. Bails out on a version it wasn't written for.
+export function decode(b: Buffer) {
+    let p = 0;
+    const g1 = () => b[p++]!, g2 = () => { p += 2; return b.readUInt16BE(p - 2); }, g4 = () => { p += 4; return b.readInt32BE(p - 4); };
+    const varint = () => { let x = g1(), r = 0; while (x & 128) { r = (r | (x & 127)) << 7; x = g1(); } return (r | x) >>> 0; };
+    g2(); const version = g2();
+    if (version !== 10) throw new Error(`save version ${version}: check PlayerLoading.ts, then update tools/highlights/save.ts`);
+    p += 2 + 2 + 1 + 7 + 5 + 1 + 2 + 4;
+    const stats = Array.from({ length: 21 }, () => { const xp = g4(); g1(); return xp; });
+    const vars = new Map<number, number>();
+    for (let n = g2(); n > 0; n--) { const id = g2(); vars.set(id, varint()); }
+    const items = new Map<number, number>();
+    for (let n = g1(); n > 0; n--) {
+        g2();
+        for (let slots = g2(); slots > 0; slots--) {
+            const id = g2() - 1;
+            if (id === -1) continue;
+            let count = g1(); if (count === 255) count = g4();
+            items.set(id, (items.get(id) ?? 0) + count);
+        }
+    }
+    return { stats, vars, items };
+}
+
+export function readBots(): Record<string, Bot> {
+    const db = new Database(`${SERVER}/engine/data/market.sqlite`, { readonly: true });
+    const quests = questList(), names = objNames(), out: Record<string, Bot> = {};
+    for (const { owner, save } of db.query<{ owner: string; save: Uint8Array }, []>('SELECT owner, save FROM accounts').all()) {
+        if (!existsSync(`${ROOT}/rs-sdk/bots/${owner}`)) continue;
+        const s = decode(Buffer.from(save));
+        // Anything it ever bid for on the exchange may be bought, so it isn't a find.
+        const bought = new Set(db.query<{ item: number }, [string]>("SELECT DISTINCT item FROM offers WHERE side='buy' AND owner=?").all(owner).map(o => o.item));
+        const bot: Bot = { xp: {}, levels: {}, quests: quests.filter(q => (s.vars.get(q.varp) ?? 0) >= q.done).map(q => q.name), rares: {}, coins: 0, counts: {} };
+        SKILLS.forEach((n, i) => { if (n) { bot.xp[n] = Math.floor(s.stats[i]! / 10); bot.levels[n] = level(s.stats[i]!); } });
+        for (const [id, n] of s.items) {
+            const name = names.get(id) ?? '';
+            if (name === 'Coins') bot.coins += n;
+            else if (RARE.test(name) && !bought.has(id)) bot.rares[name] = (bot.rares[name] ?? 0) + n;
+        }
+        for (const [who, label, file, key] of COUNTERS) {
+            if (who !== owner) continue;
+            try { bot.counts[label] = JSON.parse(readFileSync(`${ROOT}/rs-sdk/bots/${file}`, 'utf8'))[key] ?? 0; } catch { /* no counter yet */ }
+        }
+        out[owner] = bot;
+    }
+    return out;
+}

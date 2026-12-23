@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Goblin Diplomacy. Run all, or one step with STEP=<name>:
 //   onions | woad | start | mail | berries | dyes | dye | finish | scan

@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // One-off hand-off: carry GIVE gp from Seers' bank to Edgeville bank and trade it to sam.
 //   STEP=give (default): bank inventory at Seers', withdraw GIVE coins, walk to Edgeville, serve one trade.

@@ -1,7 +1,7 @@
 import { existsSync, rmSync } from 'fs';
 import { join } from 'path';
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Crafts runes from banked rune essence: bank -> Mysterious ruins (use the talisman) -> Altar
 // -> Portal -> bank. Runs until the bank is out of essence, or until stopped: create
@@ -14,7 +14,7 @@ const MAX_TRIPS = Number(process.env.TRIPS ?? 0) || Infinity;
 const TARGET = Number(process.env.TARGET ?? 10_000) || Infinity;
 const STOP_FILE = join(import.meta.dir, 'STOP');
 
-// Ruins from the map files (see lab_log); each paired with the nearest bank.
+// Ruins from the map files; each paired with the nearest bank.
 const ROUTES: Record<string, { bank: { x: number, z: number }, ruins: { x: number, z: number } }> = {
     air:   { bank: { x: 3013, z: 3355 }, ruins: { x: 2983, z: 3288 } },   // Falador east bank
     mind:  { bank: { x: 3094, z: 3492 }, ruins: { x: 2981, z: 3510 } },   // Edgeville bank

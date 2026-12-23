@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // Witch's House (Taverley). Run all, or one step with STEP=<name>:
 //   cheese | key | magnet | mouse | shedkey | shed | ball | finish | scan

@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { runScript } from '../../sdk/runner';
-import { helpers } from './lib';
+import { helpers } from '../shared/lib';
 
 // test1 the armourer: Smithing from 1 on ore it mines itself, then rune armour for sam.
 // Al Kharid loop: mine (Al Kharid mine) -> furnace (next to the bank) -> bank.

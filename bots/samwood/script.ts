@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { helpers, type Pt } from './lib';
+import { helpers, type Pt } from '../shared/lib';
 
 // Sam Wood: trains Attack/Strength/Defence on Lumbridge cows until each reaches
 // COMBAT_TARGET (default 20) so Draynor's dark wizards leave him alone, then chops

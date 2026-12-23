@@ -6,7 +6,7 @@ touch bots/sam/STOP
 while ps -ef | grep -v grep | grep -q "bots/sam/black_loop.sh"; do sleep 30; done
 rm -f bots/sam/STOP
 STEP=shields N=1 bun --env-file=bots/sam/bot.env bots/sam/spare_shields.ts 2>&1 | grep -v '^\['
-EQUIP="Dragonfire shield,Rune longsword" bun --env-file=bots/samherb/bot.env bots/samherb/get_gift.ts > bots/samherb/get_gift.log 2>&1 &
+EQUIP="Dragonfire shield,Rune longsword" bun --env-file=bots/samherb/bot.env bots/shared/get_gift.ts > bots/samherb/get_gift.log 2>&1 &
 STEP=give TO=samherb ITEMS="Dragonfire shield:1" bun --env-file=bots/sam/bot.env bots/sam/spare_shields.ts 2>&1 | grep -v '^\['
 wait
 tail -4 bots/samherb/get_gift.log
