@@ -1,191 +1,89 @@
 # sam Lab Log
 
-## Session 1 (2026-10-25, local server, watched in the browser client)
+## Session 1
 
 ### Goals
-- Run test1's quest scripts on a fresh account to check they work outside test1.
-- Then kill 2000 Lumbridge cows: bury the bones, bank cowhides + raw beef (`cow_farm.ts`).
+-
 
 ### Observations
-- test1's scripts run on sam unchanged with `bun --env-file=bots/sam/bot.env bots/test1/<script>.ts`
-  (env vars beat the sibling bot.env).
-- `status.ts`: tutorial skip works.
-- `cooks_assistant.ts`: **bug.** The grain went in the hopper, but the hopper-controls pull was sent
-  during the fill animation and silently dropped, so the bin stayed empty ("The flour bin is
-  already empty." x2) and the finish talk did nothing. Fixed in `bots/sam/cooks_assistant.ts`: wait
-  2 ticks, retry the pull until "The grain slides down the chute", and retry the bin. New
-  `STEP=mill` does only the hopper/bin part. Quest complete: Cooking 1 -> 30.
-- `sheep_shearer.ts`: **two bugs**, both fixed in `bots/sam/sheep_shearer.ts`:
-  - Its completion check matches any "Quest complete!" in chat history, so after Cook's Assistant
-    it stopped right after starting the quest. Now it only counts completions after the script starts
-    (same approach as test1's `romeo_juliet.ts`).
-  - The spinning wheel (3209, 3212) can't be used from its south tile (3209, 3211): "I can't reach
-    that!". The **north** tile (3209, 3213) works. Quest complete.
-- `romeo_juliet.ts`: passed unchanged.
-- `rune_mysteries.ts`: quest completes, but the log is misleading: it prints `notes: false` after
-  Aubury (the notes come a moment later), and its final "QUEST COMPLETE" check would also match an
-  older quest's message. Confirmed done because Aubury now offers the Rune Essence teleport.
-- This server gives ~25x XP: a cow (8 HP) is 800 combat XP. ~3 kills/min while fighting.
-- Draynor bank round trip from the cow pen works with the waypoints in `cow_farm.ts`.
+-
 
 ### Next Steps
-- `cow_farm.ts` runs until 2000 kills; progress is in `cow_progress.json`, so rerunning resumes.
-  `MAX_MINUTES=5` for a short run, `DEBUG=1` logs every fight.
-- It trains the lowest of Att/Str/Def until 80% of the last 25 kills took one hit, then Defence only.
 
 ### Possible SDK Bugs or Improvements:
-- None filed; the failures above were script timing/position issues, not SDK bugs.
+-
 
-## Session 2 (2026-10-25): quest points toward Dragon Slayer and Lost City
-
-### Goals
-- 32 quest points (Champions' Guild, Dragon Slayer), then Lost City for the dragon longsword.
-- Stopped the cow farm at 490 kills: Att/Str/Def 70, and hides/beef sell for 0gp.
+## Session 5 (2026-10-27): 500k from samwood, rune gear, Lost City
 
 ### Observations
-- Quest points come from `^<quest>_questpoints` constants under server/content (no SDK API for %qp).
-  Running total: 8 -> Restless Ghost 9 -> Witch's Potion 10 -> Vampire Slayer 13.
-- `find_spawn.ts` reads NPC/loc/obj spawns from the server map files. Use it before guessing coords:
-  the wiki pages have no coordinates for most NPCs (e.g. Father Urhney is at (3235, 3153), not the swamp hut).
-- Read the quest's .rs2 for dialog options; `chat()` just needs regexes for the right ones.
-- Recurring pattern: a use/operate sent during an animation is dropped silently (hopper, coffin).
-  Wait 2 ticks and retry until the inventory or a game message confirms it.
-- `lib.ts` `climb` now prefers reachable stairs and accepts "Climb down"/"Walk-Down" style options.
-- Restless Ghost: skull at (3120, 9567) in the Wizards' Tower basement; the ladder back is out of scan
-  range from there, so walk to (3104, 9575) first.
-- Witch's Potion: at Cooking 30+ beef never burns on a range. Imps drop burnt meat (4/128). The
-  Rimmington rats are all in a locked house; Lumbridge castle rats work.
-- Imp beads are 5/128 each and imps are spread out: 24 kills in 25 min gave red + white only.
-  Imp Catcher is parked until black + yellow turn up.
-- Goblin Diplomacy starts with the Rusty Anchor bartender (Port Sarim), not the generals. Goblin mail
-  took 79 goblin kills for 3. Woad: Wyson, "How about 20 coins?" gives 2. Redberries are ground spawns SE
-  of Varrock. Generals' hut has a large door on the south side.
-- Vampire Slayer: Dr Harlow is in the Jolly Boar (3277, 3492), beer from its bartender. Manor crypt
-  stairs are "Walk-Down" at (3115, 3357). Exit by the east wing doors.
-- Demon Slayer: all keys are named "Key". Palace L2 (Rovin) is via the spiral stairs at (3202, 3497)
-  from the ground floor. Fill the bucket at the palace kitchen sink (3224, 3494) beside the drain; the
-  washed key despawns in ~2 min, so go straight down the manhole (3237, 3458). The Wizards' Tower
-  stairs are past the east and inner doors; leaving needs both doors opened by hand.
-- Black Knights' Fortress disguise: iron chainbody 210gp (Horvik / Wayne), bronze med helm (one lies
-  on the floor in Draynor Manor). Money is the bottleneck for this and Dragon Slayer.
-- Quest points: ... 13 -> Demon Slayer 16 -> Goblin Diplomacy 21 -> Druidic Ritual 25 ->
-  Black Knights' Fortress 28 -> Witch's House **32**. Champions' Guild and Dragon Slayer are open.
-- Demon Slayer bones: Traiborn counts them one at a time; Lumbridge cows, 22 + 3 in two trips.
-- Druidic Ritual meats all come from around Lumbridge (cow, chicken pen, giant rats SW of the castle,
-  bears at ~(3168, 3228)). The Taverley Dungeon cauldron is past the prison door; it worked first try.
-- Black Knights' Fortress (`black_knights_fortress.ts`): the grill is reached via the secret wall at
-  (3016, 3517), ladders up and over, the Sturdy door (3025, 3511) and the ladder down at (3021, 3510).
-  **Don't open the Sturdy door from inside**: it aggros every knight; sam fell to 16 HP with no food.
-  The cabbage hole is reached from the meeting room instead ("I don't care. I'm going in anyway."):
-  ladder (3022, 3518) up, the L1 corridor east, then push the wall at (3030, 3510) from its north side.
-  Reward 2500gp.
-- Witch's House (`witchs_house.ts`): Nora T. Hagg patrols row z=3463 (x 2904..2930) and only catches
-  you north/south of her within 3 tiles, so travel along her row and time the doors. She caught sam
-  twice (once undoing the mouse door, once taking the ball). After the shapeshifter is dead the shed
-  opens without the key and the ball can be picked up again (`STEP=reball`).
-- Cooked beef from the banked raw beef is the food supply (`cook_food.ts`, Port Sarim range).
+- Woodcutting (`wait_gift.ts`): normal trees N of Edgeville bank (3090, 3503), (3103, 3511); willows E at
+  (3111, 3487), (3113, 3494). Bronze axe, 25x XP: WC 1 -> 36 in under 3 minutes, 40 at 3.6 min.
+- `wait_gift.ts` chops while waiting and calls `bot.trade(FROM, { want: [] })` whenever FROM is in view;
+  every 2 min (or on chat from FROM) it stands at the bank to look. DMs FROM on start.
+- Lost City from server data (`quests/quest_zanaris`, `lost_city.ts`):
+  - Start: "Warrior" in the Lumbridge swamp camp (3145, 3202): "What are you camped here for?" >
+    "What makes you think it's out here?" > "If it's hidden how..." > "Looks like you don't know either."
+  - Leprechaun tree "Tree" (3138, 3212), op Chop with an axe: Shamus spawns; "How does it fit in a shed then?".
+  - Knife ground spawn in Lumbridge (3224, 3202).
+  - Entrana monks (Port Sarim, 3046, 3236) refuse ANY weapon/armour/axe/pickaxe/cape/gloves/shield, worn or held.
+    Ships land on L1; cross the gangplank. Ladder (2820, 3374) with the Cave monk: "Well that is a risk I will
+    have to take." -> (2822, 9774), prayer drained by 95%. One-way: exit is the Magic door (2874, 9750) -> Wilderness (3250, 3772).
+  - No axe allowed on the boat: Entrana dungeon Zombies (2842..2849, 9756..9766) drop a bronze axe 50/128.
+  - Dramen tree (2860, 9734) needs WC 36; first chop spawns the Tree spirit (att 90, str 95, def 80, 85 HP, crush).
+    After it dies, each chop gives a branch; knife on branch (Crafting 31) -> Dramen staff.
+  - Quest completes on opening the swamp shed Door (3202, 3169) with the Dramen staff *wielded* -> Zanaris.
+  - Jakut (3252, 9572): "Yes please." opens the shop; dragon longsword base 100000 (stock 2), dragon dagger too.
+- Shops: Oziach rune platebody base 65000; Scavvo (Champions' Guild L1, (3191, 3351)) rune platelegs 64000,
+  rune longsword 32000, rune chainbody, rune mace. No shop stocks amulets of strength/power (Brimhaven's
+  amulet shop starts empty), so the neck slot is samwood's job.
+- Got 500k from samwood by trade at Edgeville (`wait_gift.ts`, WC 1 -> 45 meanwhile). Bank 512006.
+- Bought: rune platebody from Oziach **84500** (130% of base), rune platelegs from Scavvo **64000**. Both worn.
+  Skipped the rune longsword (41.6k) as the dragon longsword is next. 363.5k gp left (carried).
+- Champions' Guild staircase (3188, 3355): "I can't reach that!" from (3187, 3355); climb from (3190, 3356).
+- Unattended from here: `lost_city_loop.sh` runs `lost_city.ts` (resumes from `lost_city_progress.json`,
+  15 tries), then `dragon_loop.sh`. Log: `lost_city_loop.log`. lost_city.ts is untested past this point.
 
-## Session 3 (2026-10-26): Dragon Slayer
+## Dragon longsword (2026-10-27)
+- samherb's uncut diamond (druid drop) -> sam via GIFT_READY trade at Edgeville. Chisel from Lumbridge general store.
+- Zanaris: the Door man at the east market door (3238, 9558) takes one cut diamond (choose "Okay..."); free from the east side.
+  Jakut sold the dragon longsword for ~99k (coins 440k -> 341k). Exit ladder (3222, 9588) -> Lumbridge swamp.
+- `zanaris_run.sh` ran `lost_city.ts` steps diamond -> zanaris -> jakut -> leave unattended, then restarted dragon_loop.sh.
 
-### Observations
-- Guildmaster is "Guild master". Oziach: `chat()` takes the first *option* that matches any pattern,
-  and "Where can I get an antidragon shield?" is listed first, so ask about each map piece in its own
-  chat. The first piece's answer hands over the Maze key. The shield is called "Dragonfire shield".
-- Melzar's Maze: route in `melzars_maze.ts`. Keys all drop as plain "Key" and every keeper drops one
-  per kill. `funladdertop` (2932, 3240) is the way into the cellar (+6400 z), not a trap. A tile can
-  hold a door and a ladder, so pick the loc by its option.
-- Wormbrain: wind strike through the bars, then Telekinetic Grab (spell component 1168, not in
-  `sdk/spells.ts`) on the map part. Law runes aren't sold anywhere reachable (Magic Guild / Mage
-  Arena); Taverley Dungeon chaos druids gave 4 in 18 kills.
-- Magic 31 -> 33 took ~7 wind strikes on Port Sarim men (25x XP); I overbought runes (~90 casts left).
-- Oracle door: mind bomb (Rising Sun barmaid, "I'll try the Mind Bomb."), silk (Thessalia), lobster
-  pot (Gerrant), unfired bowl (clay from Rimmington mine, wet with a bucket from Hetty's sink, Barbarian
-  Village potter's wheel; the Falador-south wheels are inside the Crafting Guild). Chest needed a few
-  Search clicks. Parts combine into "Crandor map".
-- Nails (`nails.ts`): Doric's Quest (6 clay, 4 copper, 2 iron, all in the Dwarven Mine; +1 QP, and
-  its 25x Mining reward took Mining 6 -> 51) unlocks his anvils. Use the Ice Mountain trapdoor; the
-  Falador-side stairs never took us down. `smithAtAnvil` fails every other call ("interface did not
-  open"): just retry. Dwarven Mine coal kept failing; Barbarian Village coal works if you click Mine and
-  wait ~30s (bronze pickaxe). Smithing 1 -> 39 on the way.
-- Money (`money.ts`): men to Thieving 40 then Falador guards (30gp): 820 -> 2101gp in ~525 tries,
-  Thieving 23 -> 56.
-- Planks (`planks.ts`): the Wilderness spawns at (3154, 3659), (3154, 3670), (3148, 3671) all had
-  planks; banked everything at Edgeville first. No trouble.
-- Ship: Klarense "I don't suppose I could buy it?" / "Yep, sounds good." Board, ladder down, plank on
-  the hole x3 (hammer + 4 nails each). Ned: ask, then *use the map on him*. His sailing copy is on
-  level 3 of the ship (ladder down from (3049, 3208) lands there), "Yep lets go!".
-- **Elvarg killed sam.** The shield worked (fire capped at 10), but cooked meat heals 3 and sam ran out
-  of 18 of them. Kept iron chainbody, Silverlight, Ghostspeak amulet; lost the shield, helm, wooden
-  shield, gloves, hammer, 101gp. Sailing resets the hull (`%dragonquestvar = 0`), so a second trip needs
-  3 more planks + 12 more nails, re-hiring Ned ("Can you take me to Crandor again?"), and a new shield
-  from the Duke. Next time: real food (lobsters/swordfish), better armour, and check the prayer is on.
+## 2026-10-28: King Black Dragon attempt (kbd.ts) - not ready yet
+- Route works: Wilderness ladder (3017, 3849) -> (3069, 10255), lever (3067, 10253) -> lair (2717, 9802).
+  Out: lair lever (2717, 9801) at the south end (walk there first, the KBD drags you ~20 tiles north) -> ladder (3069, 10256).
+- Result: 20 food gone, 0 kills, prayer 99 -> 0. KBD defence 240 (stab def 70) vs Attack 83: ~1 hit in 6,
+  ~5 min per kill. Toxic breath poison then killed sam at Edgeville with 21 HP; lost rune helm/body/legs
+  (death drops last 200 ticks, Lumbridge respawn is too far). Rebought body (Oziach 84.5k) + legs (Scavvo 64k).
+- Before retrying: Attack 90+, prayer potions, antipoison, super attack/strength, 28 food. Leave at hp < 50 with no food.
+- Back on green dragons with an adamant full helm until test1 smiths a rune one.
+- 2026-10-28: kbd.ts takes SUPER_ATT=1 SUPER_STR=1 ANTIPOISON=2 from the bank, re-drinks a boost when it drops
+  to base+3, and drinks antipoison on a new "poisoned" message (also breaks out of the fight wait for it).
+  green_dragons.ts banks the whole inventory before a GIFT_READY trade (test1 sends 26 potions at a time).
 
-## Session 4 (2026-10-26): lobsters, Crandor rebuild, green dragon plan
+## 2026-10-28 - black dragons (Taverley Dungeon)
+- `black_dragons.ts` + `black_loop.sh`. Dusty key: Jailer always drops the jail key; Velrak's cell door (2931, 9690);
+  key falls on the floor if the pack is full. Gate (2924, 9803) is a west-edge wall: in = use key from (2924, 9803),
+  out = open from (2923, 9803). Walks never cross it themselves.
+- Prayer recharge: Taverley Altar of Guthix (2925, 3483), stand at (2926, 3480).
+- **Died on the first test**: after prayer ran out, one black dragon ate 17 sharks. The script now leaves at prayer <= 12
+  with no potions (so ~1 kill per trip) and stops the loop on a death.
+- Duke Horacio's shield is called "Dragonfire shield" here; free again whenever none is held or worn.
+- GE: `restockGE()` buys prayer potions (and sharks when the bank has < 100) from fleet 1gp listings, every 30 min max.
+- Gave samherb a spare shield and samrange 50k coins.
 
-### Observations
-- Lobsters (`lobsters.ts`): Catherby has Harry's shop (net, lobster pot), net and cage spots, a range
-  and a bank all within ~40 tiles. Falador -> Catherby goes over White Wolf Mountain (route in the file).
-  Fishing 1 -> 67 and 36 cooked lobsters in about an hour at 25x XP.
-- Catherby has a net spot that can't be reached: filter on `reachable` and skip any spot that gave
-  nothing in the last 60s, or the script clicks it forever.
-- Fishing: `player.animId` flickers on and off while waiting on a lobster, so it doesn't show whether
-  fishing has started. Check for the "You attempt to catch" message instead, then allow up to 45s for
-  the catch. Clicking a spot from 8+ tiles away often does nothing, so walk next to it first.
-- Mining with a bronze pickaxe: `mineRock` gives up on coal ("no ore") and gets "Mining operation was
-  rejected" on iron. Clicking Mine and waiting up to 40s for the ore count to rise (`mineSlow` in
-  `nails.ts`) works for both.
-- **Dragon Slayer complete** on the second trip. The redo: new shield from the Duke, 3 planks, 12 nails,
-  hammer and 21 lobsters from Draynor bank, patch the hull, then "Can you take me to Crandor again?".
-  The sail step has to climb down the ladder at (3049, 3208) to find Ned on level 3. Elvarg went down
-  with sam on 39 HP and 8 lobsters eaten. Protect from Melee was confirmed on (the retry loop) and the
-  shield took every breath. The quest completes on the kill.
-- Getting home from Elvarg (`STEP=home`): the pathfinder can't route out. Open the secret door at
-  (2836, 9600), take the Karamja volcano rope at (2856, 9569), whose only option is "Climb", then the
-  Musa Point customs officer: "Can I journey on this ship?", "Search away, I have nothing to hide.",
-  "Ok.". That's 30gp and lands at Port Sarim (3029, 3217).
-- Hammers: Arhein in Catherby (2803, 3430) sells them, as do the Falador general store and the
-  Dwarven Mine shops.
-- Green dragons (`green_dragons.ts`), from the server data: only 5 spawn, (3078, 3810), (3092, 3810),
-  (3098, 3821), (3107, 3812) and (3118, 3820), around Wilderness level 37. Level 79, 75 HP, attack,
-  strength and defence 68. Stab defence is 20 (slash and crush 40), so use a stab style. Respawn is
-  60 ticks. Every kill drops dragon bones + a hide, whose item name is plain "Dragonhide" (the first
-  trip missed every one because the loot regex said "green dragonhide").
-- Green dragon trips (`green_dragons.ts`): Edgeville bank -> monastery altar -> straight north to the
-  lair, no trouble on the way. Without prayer a kill costs ~4-5 lobsters; with Protect from Melee
-  it cost 1. A full prayer (66) only lasts about one fight, though. Trip 2: 3 kills, 3 hides
-  banked, 3 bones buried, 0 deaths on 12 lobsters. **Food is the limit:** about 7 kills so far on 30 lobsters.
-- Edgeville monastery altar (3051, 3498, L1), up the ladder at (3057, 3483). The first climb asks
-  you to join the order ("Well can I join your order?", Prayer 31+). It recharges to base + 2.
-- Crafting 34 -> 65 in Al Kharid (`crafting.ts`), on 75 cowhides (3 inventories plus a test one,
-  about 30 minutes):
-  - Tanner: the Trade option opens the tanning screen; component 8690 tans every hide into hard leather.
-  - Using the needle on hard leather makes a body straight away, with no menu. The item is named "Hardleather body".
-  - A spool of thread lasts 5 bodies. Dommik sells thread and needles.
-  - The toll gate costs 10gp, and sam once arrived with 0 coins, so the script banks at Draynor first.
-  - walkTo from Catherby gives up after 2 minutes, so long walks need retries.
-  - The general store pays about 17-28gp per body. It paid for the tanning, ending with 2487gp.
-  - 390 cowhides are left in the bank, plus 25 Hardleather bodies.
-  - Next is dragonhide: vambraces at 57, chaps at 60, body at 63. Tanning is 20gp per hide.
-- Magic 35 -> 63 and the Magic Guild's nature runes (`magic.ts`):
-  - 3 green hides: tanned in Al Kharid (the item is "Dragon leather"), then the needle on the leather
-    opens a make menu with a "Green body" option. That body sold to Oziach for 3120gp. His Trade
-    option first asks "Can I buy a rune plate mail body now please?".
-  - Bought a staff of earth from Zaff for 1500.
-  - Curse on Varrock townsfolk worked, but slowly.
-  - Faster is the caged Lesser demon on the top floor of the Wizards' Tower (3110, 3157, L2). Cast
-    from (3110, 3160): the pen's railing has `blockrange=no`. The walls do block, so a cast from the
-    west side gets "I can't reach that!".
-  - Earth Strike (1 air + 1 mind with the staff) from Betty in Port Sarim, about 11gp a cast. It gave
-    roughly 1500 XP per cast and took sam from Magic 48 to 63 in about 90 casts.
-  - The guild door checks the boosted level against 66. A Wizard's mind bomb (Rising Sun barmaid,
-    "I'll try the Mind Bomb.", 2gp) gives +2 plus 2%, so Magic 63 is enough.
-  - The store is the Magic Store owner upstairs (2595, 3087, L1), not Wizard Distentor. Nature runes
-    there are 20gp with 1000 in stock. 1225gp bought 50, leaving 142gp.
-  - Inside the tower, doors close behind you, so the way out opens the nearest closed door and retries.
-
-## Green dragon trip -> staff of fire
-- Bank (checked from Yanille with `bank_check.ts`): 120 lobsters, 390 cowhides, 25 hardleather bodies, 15 nature runes.
-- One trip: 3 kills, 3 hides, no deaths, 16 lobsters eaten. Protect from Melee ran dry by the second kill.
-- 3 hides -> green Dragonhide body (Crafting 66) -> Oziach 3120gp -> staff of fire from Zaff (1500), wielded. 1858gp left.
-- Gotcha: the pathfinder won't pay the Al Kharid toll gate in either direction. `far()` in magic.ts now crosses it itself;
-  the dhide step also fetches coins from Draynor if sam arrives broke (the dragon bank deposits everything).
+## 2026-11-18 - death of 2026-10-30 and the food-safety fix
+- Cause: round 3 trip 1 fought kill 218 with 3 lobsters (LEAVE_FOOD was 3, and the check only runs out of combat),
+  ate them all, left at "no food" hp 54 with protection off (`finally protect(false)`) and died on the way out
+  ("The gate locks shut behind you" then "Oh dear you are dead!"). The next trip didn't notice: its GE restock failed
+  (dead/respawned far from Varrock) and the round printed `done: ... hp 0`. Lost shield, rune body/legs and the dusty key.
+- Recovery: 2 Dragonfire shields from the Duke (1 worn, 1 banked); banked rune platebody + platelegs re-worn
+  (`wear_rune.ts`; 1 spare of each left in the bank); new dusty key via STEP=key. Bank: 484k coins, 40 lobsters, 81 prayer pots.
+- black_dragons.ts: LEAVE_FOOD 8 (env), checked even mid-fight (test 1 with the old in-combat exemption fought from
+  4 food to 0: an aggressive dragon always picks sam up after a kill), a trip needs MIN_FOOD=12 carried to start, Protect from Melee stays on while
+  leaving through the gate and up the ladder, deaths are detected by the "you are dead" message (also on the way out
+  and before a trip), and a failed GE restock ends the round.
+- black_loop.sh: "not enough food" -> 6 green dragon rounds (dragon_loop.sh fishes lobsters), then back to black;
+  "ge restock failed" stops the loop with flee.
+- Tests: with rune body/legs + adamant helm a black dragon costs 3-6 lobsters (18 food = 2-5 kills). Test 2: 2 kills,
+  left at food 7, out and banked fine (prayer ends at 0 from keeping protection on all the way up: the altar fixes it).

@@ -5,8 +5,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/rs-sdk/server"
 
-# Browser client bundle (the engine serves webclient/out); build once.
-[ -d webclient/out ] || (cd webclient && bun run build)
+# Browser client bundle (the engine serves webclient/out); rebuild when rs-sdk has moved.
+rev=$(git rev-parse HEAD)
+if [ "$(cat webclient/out/.built-rev 2>/dev/null)" != "$rev" ]; then
+    (cd webclient && bun install && bun run build)
+    echo "$rev" > webclient/out/.built-rev
+fi
 
 (cd gateway && bun install >/dev/null && bun run gateway) &
 GATEWAY=$!

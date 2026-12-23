@@ -4,3 +4,20 @@ bots/**/*.env
 
 node_modules/
 .DS_Store
+
+# Bot runtime files (keep in step with isRuntime in tools/bots-sync.ts)
+bots/**/*.log
+bots/**/*.pid
+bots/**/*.out
+bots/**/*.tmp
+bots/**/*.bad
+bots/**/*progress.json
+bots/**/.done_*
+bots/**/STOP*
+bots/**/*_READY
+bots/**/GREEN
+bots/**/DONE
+
+# Local server output, and the separate rs-world checkout
+/server.log
+/rs-world/

@@ -15,6 +15,8 @@ const RESERVE = 150;                                      // keep for tolls/food
 
 const KHARID_BANK = { x: 3269, z: 3167 };
 const DRAYNOR_BANK = { x: 3092, z: 3245 };    // coins for the 10gp toll gate
+const DOMMIK = { x: 3321, z: 3194 };   // Al Kharid crafting shop: thread
+const GREEN_HIDE = 1753;              // black hides are also "Dragonhide" (id 1747); the tanner here does green
 const TANNER = { x: 3275, z: 3192 };
 const TAN_GREEN_ALL = 8695;                    // tanner:com_103
 const OZIACH = { x: 3068, z: 3516 };
@@ -90,11 +92,21 @@ await runScript(async ({ bot, sdk }) => {
             }
             await far(KHARID_BANK, 'al kharid bank');
             await bot.openBank();
-            await bot.withdrawItem(/^dragonhide$/i, -1);
+            // Leftover trip supplies fill the inventory: bank all but the tools so the hides fit.
+            for (const it of sdk.getInventory().filter(i => !/^(coins|needle|thread)$/i.test(i.name))) await bot.depositItem(it, -1);
+            // Tools and coins first: hides fill whatever space is left.
             if (coins() < 600) await bot.withdrawItem(/^coins$/i, -1);   // tanning, 20gp a hide
             if (!h.has(/^needle$/i)) await bot.withdrawItem(/^needle$/i, 1);
             if (!h.has(/^thread$/i)) await bot.withdrawItem(/^thread$/i, -1);
+            await bot.withdrawItem(/^dragon leather$/i, -1);   // leftovers from an earlier failed craft
+            const green = sdk.getBankItems().find(i => i.id === GREEN_HIDE);
+            if (green) await bot.withdrawItem(green, -1);
             await bot.closeBank();
+            if (h.count(/^thread$/i) < 10) {   // 1 thread per 5 bodies
+                await h.walk(DOMMIK, 'dommik', 2);
+                if ((await bot.openShop(/^dommik$/i)).success) { await bot.buyFromShop(/^thread$/i, 50); await bot.closeShop(); }
+                console.log('thread:', h.count(/^thread$/i));
+            }
             console.log('hides:', h.count(/^dragonhide$/i));
             await h.walk(TANNER, 'tanner', 2);
             await bot.interactNpc(/^(ellis|tanner)$/i, /trade/i);
@@ -104,20 +116,24 @@ await runScript(async ({ bot, sdk }) => {
             await bot.closeInterface();
             console.log('leather:', h.count(/dragon leather/i), '| coins', coins());
             // craftLeather only knows "Green dragon leather"; the item here is plain "Dragon leather".
-            for (let i = 0; i < 9 && h.count(/dragon leather/i) >= 3; i++) {
+            // The menu has Make X | Make 10 | Make 5 | <product> per item: "Make 10" right before "Green body" crafts
+            // them all in one go. Wait for the leather to stop dropping instead of for a body (some may already be there).
+            for (let i = 0; i < 4 && h.count(/dragon leather/i) >= 3; i++) {
                 const needle = sdk.findInventoryItem(/^needle$/i)!, leather = sdk.findInventoryItem(/dragon leather/i)!;
                 await sdk.sendUseItemOnItem(needle.slot, leather.slot);
-                await sdk.waitForCondition(s => s.dialog.isOpen || !!s.interface?.isOpen, 5_000).catch(() => {});
-                const s = sdk.getState()!;
-                console.log('menu:', s.dialog.options.map(o => o.text).join(' | '), '|', s.interface?.options?.map(o => o.text).join(' | '));
-                const opt = s.dialog.options.find(o => /body/i.test(o.text));
-                if (opt) await sdk.sendClickDialog(opt.index);
-                else if (s.interface?.isOpen) {
-                    const io = s.interface.options.find(o => /body/i.test(o.text));
-                    if (io) await sdk.clickInterfaceOption(io);
+                await sdk.waitForCondition(s => s.dialog.isOpen, 5_000).catch(() => {});
+                const opts = sdk.getState()!.dialog.options;
+                const body = opts.findIndex(o => /green body/i.test(o.text));
+                const make10 = body >= 1 ? opts.slice(0, body).reverse().find(o => /make 10/i.test(o.text)) : undefined;
+                if (!make10) { console.log('menu:', opts.map(o => o.text.trim()).join(' | ')); break; }
+                await sdk.sendClickDialog(make10.index);
+                let last = h.count(/dragon leather/i), still = 0;
+                while (h.count(/dragon leather/i) >= 3 && still < 8) {
+                    await sdk.waitForTicks(1);
+                    const now = h.count(/dragon leather/i);
+                    if (now < last) { last = now; still = 0; } else still++;
+                    if (sdk.getState()!.dialog.isOpen) await bot.dismissBlockingUI();   // level-up interrupts the batch
                 }
-                await sdk.waitForCondition(() => h.has(/body/i), 6_000).catch(() => {});
-                await bot.dismissBlockingUI();
             }
             console.log('inv:', sdk.getInventory().map(i => i.name).join(', '), '| crafting', sdk.getSkill('Crafting')?.baseLevel);
         },
