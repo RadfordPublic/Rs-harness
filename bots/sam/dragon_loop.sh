@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+. bots/shared/busy.sh  # every bun on a bot waits until that bot is free
 # Green dragons -> Al Kharid: tan + craft bodies -> high alch them. Run from rs-sdk/:
 #   ROUNDS=5 bash bots/sam/dragon_loop.sh
 # When the bank runs low on lobsters (under MIN_FOOD), sam goes to Catherby and fishes up to FISH_TO.
@@ -13,9 +14,9 @@ fish() {   # $1 = lobsters already banked (counting the ones sam carries)
 }
 for ((r = 1; r <= ${ROUNDS:-5}; r++)); do
     echo "=== round $r ===" | tee -a "$LOG"
-    out=$(TRIPS=1 run bots/sam/green_dragons.ts) || { echo "dragons failed"; exit 1; }
+    out=$(TRIPS=1 run bots/sam/green_dragons.ts) || { echo "dragons failed"; run bots/shared/flee.ts | grep "^flee"; exit 1; }
     if grep -q "not enough lobsters" <<<"$out"; then fish 0; ((r--)); continue; fi
-    grep -qE "not going|dead|stuck" <<<"$out" && { echo "dragons stopped"; exit 1; }
+    grep -qE "over: dead|not going|stuck" <<<"$out" && { echo "dragons stopped"; run bots/shared/flee.ts | grep "^flee"; exit 1; }
     # Fish from Edgeville, where the dragon trip ends (Al Kharid would mean the toll gate).
     food=$(grep -o "lobsters in bank [0-9]*" <<<"$out" | tail -1 | grep -o "[0-9]*$")
     [[ -n $food && $food -lt $MIN_FOOD ]] && fish $((food + 18))

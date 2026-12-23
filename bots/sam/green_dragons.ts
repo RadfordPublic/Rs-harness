@@ -1,5 +1,5 @@
 import { runScript } from '../../sdk/runner';
-import { readFileSync, writeFileSync, existsSync } from 'fs';
+import { readFileSync, writeFileSync, existsSync, rmSync } from 'fs';
 import { join } from 'path';
 import { helpers } from './lib';
 
@@ -14,6 +14,10 @@ const FOOD = Number(process.env.FOOD ?? 18);
 const TRIPS = Number(process.env.TRIPS ?? 1);
 const EAT_AT = Number(process.env.EAT_AT ?? 50);
 const LEAVE_FOOD = 3;
+// samfish's sharks first, then lobsters. samfish writes SHARKS_READY when it waits at Edgeville bank with noted sharks.
+const FOOD_RE = /^(shark|lobster)$/i;
+const SHARKS_READY = join(import.meta.dir, 'SHARKS_READY');
+const GIFT_READY = join(import.meta.dir, 'GIFT_READY');
 
 const BANK = { x: 3094, z: 3492 };                     // Edgeville
 // Monastery altar upstairs (3051, 3498, L1): ladder (3057, 3483). Joining the order (Prayer 31) is asked at the ladder.
@@ -25,7 +29,8 @@ const ROUTE_BACK = [{ x: 3092, z: 3720 }, { x: 3090, z: 3620 }, { x: 3094, z: 35
 const inLair = (x: number, z: number) => x >= 3065 && x <= 3130 && z >= 3800 && z <= 3835;
 
 const SHIELD = /^(dragonfire|anti-dragon) shield$/i;
-const KEEP = /^(dragonfire shield|anti-dragon shield|silverlight|.*longsword|.*scimitar|lobster)$/i;
+const HELM = /^(rune|adamant) full helm$/i;   // adamant until test1 smiths another rune one
+const KEEP = /^(dragonfire shield|anti-dragon shield|rune full helm|silverlight|.*longsword|.*scimitar|lobster|shark)$/i;
 // Hides and anything worth more than a few gp from the drop table; bones are buried straight away.
 const LOOT = /^(dragon bones|dragonhide|.*rune$|nature rune|law rune|rune dagger|adamant full helm|mithril kiteshield|steel platelegs|grimy .*|uncut .*|coins)$/i;
 
@@ -38,17 +43,20 @@ await runScript(async ({ bot, sdk }) => {
     const xp = (s: string) => sdk.getSkill(s)?.experience ?? 0;
     const p: Progress = existsSync(PROGRESS) ? JSON.parse(readFileSync(PROGRESS, 'utf-8')) : { kills: 0, hides: 0, buried: 0, trips: 0, deaths: 0 };
     const save = () => writeFileSync(PROGRESS, JSON.stringify(p, null, 2));
-    const report = () => `${p.kills} kills, ${p.hides} hides banked, ${p.buried} bones buried, ${p.deaths} deaths | hp ${me().hp} food ${h.count(/^lobster$/i)}`;
+    const report = () => `${p.kills} kills, ${p.hides} hides banked, ${p.buried} bones buried, ${p.deaths} deaths | hp ${me().hp} food ${h.count(FOOD_RE)}`;
 
     async function walkRoute(route: { x: number; z: number }[], label: string) {
         for (const pt of route) {
-            if (me().hp < EAT_AT && h.has(/^lobster$/i)) await bot.eatFood(/^lobster$/i);
+            if (me().hp < EAT_AT && h.has(FOOD_RE)) await bot.eatFood(FOOD_RE);
             if (!(await h.walk(pt, `${label} ${pt.x},${pt.z}`, 3))) return false;
         }
         return true;
     }
 
+    // At 99 Prayer burying is wasted: keep the bones, they go to the bank with the hides.
+    const maxedPrayer = () => sdk.getSkill('Prayer')!.baseLevel >= 99;
     async function buryBones() {
+        if (maxedPrayer()) return;
         for (const b of sdk.getInventory().filter(i => /bones$/i.test(i.name))) {
             const opt = b.optionsWithIndex.find(o => /bury/i.test(o.text));
             if (!opt) continue;
@@ -68,13 +76,13 @@ await runScript(async ({ bot, sdk }) => {
     async function loot() {
         for (let i = 0, fails = 0; i < 30 && fails < 5; i++) {
             const item = sdk.getState()!.groundItems.filter(isDrop)
-                .sort((a, b) => Number(/bones/i.test(b.name)) - Number(/bones/i.test(a.name)))[0];
+                .sort((a, b) => (Number(/bones/i.test(b.name)) - Number(/bones/i.test(a.name))) * (maxedPrayer() ? -1 : 1))[0];
             if (!item) break;
             if (me().isDead) return;
             if (me().combat.inCombat) await protect(true);
-            if (me().hp < EAT_AT && h.has(/^lobster$/i)) await bot.eatFood(/^lobster$/i);
+            if (me().hp < EAT_AT && h.has(FOOD_RE)) await bot.eatFood(FOOD_RE);
             // Make room by eating a lobster; a hide is worth more than a lobster.
-            if (h.freeSlots() === 0 && h.has(/^lobster$/i)) await bot.eatFood(/^lobster$/i);
+            if (h.freeSlots() === 0 && h.has(FOOD_RE)) await bot.eatFood(FOOD_RE);
             if (h.freeSlots() === 0) { console.log(`inventory full, leaving ${item.name}`); break; }
             const n = sdk.getInventory().reduce((t, i) => t + i.count, 0);
             const r = await bot.pickupItem(item);
@@ -89,21 +97,50 @@ await runScript(async ({ bot, sdk }) => {
     async function bank() {
         // Long walk if sam starts far away (walkTo gives up after 2 minutes).
         for (let i = 0; i < 10 && !(await h.walk(BANK, 'edgeville bank')); i++);
+        const hides = h.count(/^dragonhide$/i);
+        const depositLoot = async () => {
+            for (const n of [...new Set(sdk.getInventory().filter(i => !KEEP.test(i.name)).map(i => i.name))]) {
+                await bot.depositItem(new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'), -1);
+            }
+        };
+        // A trade needs free slots and we come back full of hides, so bank the loot first.
+        // A gift can be a full inventory (test1's potions), so bank everything for it; food is withdrawn again below.
+        const gift = existsSync(GIFT_READY);
+        if ((existsSync(SHARKS_READY) || gift) && h.freeSlots() < (gift ? 28 : 4) && (await bot.openBank()).success) {
+            if (gift) for (const it of [...sdk.getInventory()]) await bot.depositItem(it, -1);
+            else await depositLoot();
+            await bot.closeBank();
+        }
+        if (existsSync(SHARKS_READY)) {
+            const t = await bot.trade('samfish', { want: [], requestTimeout: 60_000, timeout: 90_000, retryOnBusy: true });
+            console.log(`sharks from samfish: ${t.success} ${t.message ?? ''}`);
+            if (t.success) rmSync(SHARKS_READY, { force: true });
+        }
+        // Any other bot waiting with a gift writes GIFT_READY = "<its name> <what>".
+        if (existsSync(GIFT_READY)) {
+            const from = readFileSync(GIFT_READY, 'utf-8').trim().split(/\s+/)[0]!;
+            const t = await bot.trade(from, { want: [], requestTimeout: 60_000, timeout: 90_000, retryOnBusy: true });
+            console.log(`gift from ${from}: ${t.success} ${t.message ?? ''}`);
+            if (t.success) rmSync(GIFT_READY, { force: true });
+        }
         const o = await bot.openBank();
         if (!o.success) { console.log('bank failed:', o.message); return false; }
-        const hides = h.count(/^dragonhide$/i);
-        for (const n of [...new Set(sdk.getInventory().filter(i => !KEEP.test(i.name)).map(i => i.name))]) {
-            await bot.depositItem(new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'), -1);
-        }
+        // Noted food (stacks) goes in the bank; unnoted food stays for the trip.
+        for (const it of sdk.getInventory().filter(i => FOOD_RE.test(i.name) && i.count > 1)) await bot.depositItem(it, -1);
+        await depositLoot();
         p.hides += hides - h.count(/^dragonhide$/i);
         if (!h.has(SHIELD) && !sdk.getEquipment().some(e => SHIELD.test(e.name))) await bot.withdrawItem(SHIELD, 1).catch(() => {});
-        const need = FOOD - h.count(/^lobster$/i);
-        if (need > 0) await bot.withdrawItem(/^lobster$/i, need).catch(() => {});
+        if (!h.has(/^dragon longsword$/i) && !sdk.getEquipment().some(e => /^dragon longsword$/i.test(e.name))) await bot.withdrawItem(/^dragon longsword$/i, 1).catch(() => {});
+        if (!h.has(HELM) && !sdk.getEquipment().some(e => HELM.test(e.name)) && sdk.getBankItems().some(i => HELM.test(i.name))) await bot.withdrawItem(HELM, 1).catch(() => {});
+        for (const food of [/^shark$/i, /^lobster$/i]) {
+            const need = FOOD - h.count(FOOD_RE);
+            if (need > 0 && sdk.getBankItems().some(i => food.test(i.name))) await bot.withdrawItem(food, need).catch(() => {});
+        }
         // Bank contents are only readable while the bank is open.
-        const inBank = sdk.getBankItems().filter(i => /^lobster$/i.test(i.name)).reduce((n, i) => n + i.count, 0);
+        const inBank = sdk.getBankItems().filter(i => FOOD_RE.test(i.name)).reduce((n, i) => n + i.count, 0);
         await bot.closeBank();
         save();
-        console.log(`banked ${hides} hides | food ${h.count(/^lobster$/i)}, lobsters in bank ${inBank} | ${report()}`);
+        console.log(`banked ${hides} hides | food ${h.count(FOOD_RE)}, lobsters in bank ${inBank} | ${report()}`);
         return true;
     }
 
@@ -139,7 +176,8 @@ await runScript(async ({ bot, sdk }) => {
 
     async function gearUp() {
         if (h.has(SHIELD)) console.log('shield:', (await bot.equipItem(SHIELD)).success);
-        for (const w of [/^silverlight$/i, /longsword$/i, /scimitar$/i]) if (sdk.findInventoryItem(w)) { await bot.equipItem(w); break; }
+        if (h.has(HELM)) console.log('helm:', (await bot.equipItem(HELM)).success);
+        for (const w of [/^silverlight$/i, /^dragon longsword$/i, /longsword$/i, /scimitar$/i]) if (sdk.findInventoryItem(w)) { await bot.equipItem(w); break; }
         // Stab is their weak side: use a stab style if the weapon has one.
         const cs = sdk.getState()?.combatStyle;
         const stab = cs?.styles.find(s => /stab|lunge/i.test(s.name));   // longsword: Lunge
@@ -155,13 +193,13 @@ await runScript(async ({ bot, sdk }) => {
         while (misses < 40) {
             if (me().isDead) return 'dead';
             if (me().hp < EAT_AT) {
-                if (!h.has(/^lobster$/i)) return 'no food';
-                await bot.eatFood(/^lobster$/i);
+                if (!h.has(FOOD_RE)) return 'no food';
+                await bot.eatFood(FOOD_RE);
                 continue;
             }
             if (drops.length) await loot();   // finish an interrupted loot before the next fight or leaving
-            if (h.count(/^lobster$/i) < LEAVE_FOOD && !me().combat.inCombat) return 'food low';
-            if (h.freeSlots() === 0 && !h.has(/^lobster$/i)) return 'full';
+            if (h.count(FOOD_RE) < LEAVE_FOOD && !me().combat.inCombat) return 'food low';
+            if (h.freeSlots() === 0 && !h.has(FOOD_RE)) return 'full';
             if (!inLair(me().worldX, me().worldZ)) { await h.walk(LAIR, 'lair', 4); continue; }
 
             const fighting = sdk.getNearbyNpcs().find(n => /green dragon/i.test(n.name) && n.targetIndex !== undefined && n.inCombat && n.distance <= 2);
@@ -190,7 +228,7 @@ await runScript(async ({ bot, sdk }) => {
                 await sdk.waitForCondition(st => st.groundItems.some(isDrop), 6_000).catch(() => {});
                 await loot();
                 save();
-                console.log(`kill ${p.kills}: hp ${me().hp}, food ${h.count(/^lobster$/i)}, hides ${h.count(/^dragonhide$/i)}, prayer ${prayer().level}`);
+                console.log(`kill ${p.kills}: hp ${me().hp}, food ${h.count(FOOD_RE)}, hides ${h.count(/^dragonhide$/i)}, prayer ${prayer().level}`);
             }
         }
         return 'no dragons';
@@ -204,7 +242,7 @@ await runScript(async ({ bot, sdk }) => {
             await recharge();
             await gearUp();
             if (!sdk.getEquipment().some(e => SHIELD.test(e.name))) { console.log('no anti-dragon shield worn: not going'); break; }
-            if (h.count(/^lobster$/i) < 6) { console.log('not enough lobsters banked'); break; }
+            if (h.count(FOOD_RE) < 6) { console.log('not enough lobsters banked'); break; }
             if (!(await walkRoute(ROUTE_OUT, 'out'))) { await h.scan('stuck on the way out'); break; }
         }
         const why = await hunt();

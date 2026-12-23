@@ -143,3 +143,37 @@
 - Pathfinder has no route in/out of Juliet's house; the client's own walk does.
 - `useItemOnLoc` returned success for an item-on-loc sent right after a plane change that the
   server never applied.
+
+## Anvil smithing (2026-10-27)
+- No anvil in Al Kharid; nearest are Varrock west (3188, 3421-3426), next to the west bank. Horvik (3229, 3437) buys iron platebodies (~330gp each).
+- `STEP=anvil [PRODUCT=iron platebody]`: bank Varrock west -> anvil -> sell to Horvik, until bars run out. The iron loop does this
+  automatically when the bank has ANVIL_AT (50) iron bars, then pays the toll back east.
+- `smithAtAnvil` often reports "Smithing interface did not open" right after a smith (animation still playing): retry after 3 ticks works.
+
+## Rune armour for sam (2026-10-27)
+rune.ts: 40 coal (Al Kharid mine) -> 5 runite ore at the Lava Maze rocks (3059,3885)/(3060,3884), bronze pickaxe, no food needed at combat 80 (black knights there are not aggressive to it) -> smelt at Al Kharid -> Varrock anvil -> traded Rune full helm + Rune kiteshield to sam via GIFT_READY. Worked first run.
+
+## 2026-10-28: King Black Dragon potions for sam (herb/kbd_pots.ts, herb/give_pots.ts)
+- Bank already had 87 prayer potion(3) from brew.ts. Brewed 57 super attack (irit + eye of newt), Herblore 84 -> 89.
+- Jatix (Taverley, 2899,3427) sells eye of newt, pestle and mortar and EMPTY vials only. Neither newts nor vials
+  stack: one inventory per bank run. Fill vials at the Falador fountain (2949,3381) next to the west bank;
+  the Taverley fountain at (2909,3470) is fenced off.
+- Limpwurt: hobgoblins at (2905,3295), by the snape grass spawns. Unicorn horns: unicorns south of Edgeville
+  (3084,3454), always drop a horn; pestle and mortar -> dust for antipoison (marrentill).
+- kbd_pots.ts STEP=all: shop -> hobs (49 limpwurt) -> unicorns (30 horns) -> brew. pots_then_give.sh then runs
+  give_pots.ts: 26 mixed potions per trade at Edgeville, flagged with bots/sam/GIFT_READY.
+- Two copies of herb/loop.sh had been fighting over test1 (BotDisconnectedError every run). Killed both.
+
+## 2026-10-28 GE supply
+- `herb/pots_then_sell.sh` replaced `pots_then_give.sh`: when `kbd_pots.ts` ends, the potions are listed on the GE at 1gp (`bots/shared/ge.ts`). Runes are never listed.
+
+## 2026-11-18: herb loop dead for 3 weeks (empty herb_progress.json)
+- Last potions listed: run ~line 11799 of herb/loop.log (Prayer potion(3) x190, ~Oct 30). On Oct 31 10:53 C: was full
+  (still 100%, ~100MB free on 2026-11-18): writeFileSync truncated herb_progress.json to 0 bytes, and every
+  druid_herbs.ts run since died at JSON.parse ("Unexpected EOF") within a minute while standing in the druid room.
+  The loop counted those as runs (23,727 of them) and every 3rd one ran brew.ts underground ->
+  "No path to (2946,3368)" -> "bank won't open". No potions brewed or listed Oct 31 - Nov 18.
+- Fixes: druid_herbs.ts reads progress leniently (bad file kept as .bad, start fresh) and saves via tmp + rename;
+  brew.ts climbs out of Edgeville Dungeon (ladder 3096,9867) before walking to Falador;
+  loop.sh: a herb run under 3 min is a failure with exponential back-off (1..60 min), brew output goes to
+  herb/brew.log and only DONE counts as success. Progress restored from ../bots/test1/herb copy (Oct 29).

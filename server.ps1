@@ -4,9 +4,13 @@
 $ErrorActionPreference = 'Stop'
 Set-Location "$PSScriptRoot\rs-sdk\server"
 
-# Browser client bundle (the engine serves webclient\out); build once.
-if (-not (Test-Path webclient\out)) {
-    Push-Location webclient; try { bun run build } finally { Pop-Location }
+# Browser client bundle (the engine serves webclient\out); rebuild when rs-sdk has moved.
+$rev = git rev-parse HEAD
+$stamp = 'webclient\out\.built-rev'
+if (-not (Test-Path $stamp) -or (Get-Content $stamp) -ne $rev) {
+    Push-Location webclient
+    try { bun install; bun run build; if ($LASTEXITCODE -ne 0) { throw 'Client build failed' } } finally { Pop-Location }
+    Set-Content $stamp $rev
 }
 
 Start-Process powershell -WorkingDirectory "$PWD\gateway" -ArgumentList '-NoExit', '-Command', 'bun install; bun run gateway'

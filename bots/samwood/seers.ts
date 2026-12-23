@@ -13,8 +13,10 @@ import { helpers, type Pt } from './lib';
 //   STEP=all (default: travel, fletch, yanille, loop) | travel | strings | fletch | yanille | loop
 const STEP = process.env.STEP ?? 'all';
 const FLETCH_TARGET = Number(process.env.FLETCH_TARGET ?? 70);
-const NATURE_STOCK = Number(process.env.NATURE_STOCK ?? 300);     // runes to bring back from Yanille
-const MAX_NATURE_PRICE = Number(process.env.MAX_NATURE_PRICE ?? 60);
+const NATURE_STOCK = Number(process.env.NATURE_STOCK ?? 1000);     // runes to bring back from Yanille
+const MAX_NATURE_PRICE = Number(process.env.MAX_NATURE_PRICE ?? 250);  // a yew longbow alchs for 768
+const NATURE_MIN = Number(process.env.NATURE_MIN ?? 100);   // wait at the store until we hold this many
+const NATURE_WAIT = Number(process.env.NATURE_WAIT ?? 30);  // ...for at most this many minutes
 
 const SEERS_BANK = { x: 2725, z: 3491 };
 const FLAX_FIELD = { x: 2741, z: 3444 };
@@ -51,6 +53,7 @@ await runScript(async ({ bot, sdk }) => {
     const recipe = () => RECIPES.find(r => lvl('Fletching') >= r.min)!;
 
     async function openBank() {
+        if (me().level > 0) await h.climb('down', /^(ladder|stairs|staircase)$/i);   // resumed upstairs (e.g. at the wheel)
         if (dist(SEERS_BANK) > 4) await h.walk(SEERS_BANK, "Seers' bank");
         const r = await bot.openBank();
         if (!r.success) throw new Error(`Seers' bank: ${r.message}`);
@@ -170,17 +173,23 @@ await runScript(async ({ bot, sdk }) => {
         return alched;
     }
 
-    // Buy up to `want` nature runes while they stay under MAX_NATURE_PRICE.
+    // Buy up to `want` nature runes while they stay under MAX_NATURE_PRICE. Takes partial lots: the store's
+    // stock is shared with the other bots, so it is often under 10 (the old "stock >= 10" rule bought 0).
     async function buyNatures(want: number) {
         const r = await bot.openShop(/magic store owner/i);
         if (!r.success) throw new Error(`Magic Guild store: ${r.message}`);
         let bought = 0;
         while (bought < want) {
             const stock = sdk.getState()!.shop.shopItems.find(i => i.id === NATURE);
-            const batch = Math.min(10, want - bought);
-            if (!stock || stock.count < batch || stock.buyPrice > MAX_NATURE_PRICE || invId(COINS) < stock.buyPrice * batch) break;
+            const batch = Math.min(10, want - bought, stock?.count ?? 0);
+            if (!stock || batch <= 0 || stock.buyPrice > MAX_NATURE_PRICE || invId(COINS) < stock.buyPrice * batch) {
+                if (bought < want) console.log(`natures: stock ${stock?.count ?? 0} at ${stock?.buyPrice ?? '?'} gp, bought ${bought}/${want}`);
+                break;
+            }
+            const have = invId(NATURE);
             if (!(await bot.buyFromShop(/^nature rune$/i, batch)).success) break;
-            bought += batch;
+            await sdk.waitForTicks(1);
+            bought += Math.max(0, invId(NATURE) - have);
         }
         await bot.closeShop();
         await sdk.waitForTicks(2);
@@ -211,7 +220,12 @@ await runScript(async ({ bot, sdk }) => {
             console.log(`bought ${got} natures, alched ${n}: ${invId(COINS)} gp, ${bows()} bows left`);
             if (got === 0 && n === 0) break;
         }
-        const extra = await buyNatures(NATURE_STOCK - invId(NATURE));
+        let extra = await buyNatures(NATURE_STOCK - invId(NATURE));
+        // Don't walk home with a handful: wait upstairs for the store to restock (up to NATURE_WAIT minutes).
+        for (const until = Date.now() + NATURE_WAIT * 60_000; invId(NATURE) < NATURE_MIN && Date.now() < until;) {
+            await sdk.waitForTicks(100);
+            extra += await buyNatures(NATURE_STOCK - invId(NATURE));
+        }
         console.log(`Yanille: alched ${alched} bows, bought ${extra} natures to take home; ${invId(COINS)} gp, ${invId(NATURE)} natures`);
         await h.climb('down', /^(stairs|staircase)$/i);
         const back = await bot.walkTo(SEERS_BANK.x, SEERS_BANK.z, 3, { timeout: 20 * 60_000 });
@@ -226,6 +240,13 @@ await runScript(async ({ bot, sdk }) => {
         let total = 0;
         for (;;) {
             await openBank();
+            // Another script (a gift run) may have banked the tools: fletching then fails silently and every round alches 0.
+            for (const re of [/^knife$/i, /^staff of fire$/i, /^steel axe$/i]) {
+                if (sdk.findInventoryItem(re) || sdk.getEquipment().some(e => re.test(e.name))) continue;
+                const b = sdk.getBankItems().find(i => re.test(i.name));
+                if (!b) throw new Error(`no ${re.source} in the inventory or bank`);
+                await bot.withdrawItem(b, 1);
+            }
             const natures = invId(NATURE) + (bankItem(NATURE)?.count ?? 0);
             if (natures === 0) { await bot.closeBank(); await yanilleTrip(); continue; }
             if (invId(NATURE) === 0) await bot.withdrawItem(bankItem(NATURE)!, bankItem(NATURE)!.count);
@@ -237,6 +258,7 @@ await runScript(async ({ bot, sdk }) => {
             await bot.withdrawItem(bankItem(BOW_STRING)!, n);
             await bot.closeBank();
             await sdk.waitForTicks(2);
+            if (sdk.findInventoryItem(/^staff of fire$/i)) await bot.equipItem(/^staff of fire$/i);   // fire runes for the alch
             let fails = 0;
             while (invId(r.log) > 0 && fails < 3) {
                 if ((await bot.fletchLogs(r.product)).success) fails = 0;

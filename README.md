@@ -29,7 +29,7 @@ cd Rs-harness
 ```
 
 Leave out the bot name to just install. New bots point at your local server (`server.ps1`, see
-below) by default; add `--demo` to use the public demo server (`rs-sdk-demo.fly.dev`) instead.
+below) by default; add `--demo` to use the public demo server (`rs-sdk.maxbittker.com`) instead.
 
 If PowerShell blocks the scripts, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
 
@@ -63,7 +63,7 @@ bun sdk/cli.ts mybotname                    # check position, inventory, skills
 |---|---|
 | `rs-sdk/` | Upstream rs-sdk (submodule). Don't edit it here. |
 | `bots/<name>/` | Your bot scripts and `lab_log.md`, tracked in git. `bot.env` is gitignored. |
-| `tools/bots-sync.ts` | `save` copies `rs-sdk/bots` to `bots/`; `restore` copies the other way. |
+| `tools/bots-sync.ts` | `save` copies `rs-sdk/bots` to `bots/`; `restore` copies the other way but keeps files that are newer in `rs-sdk/bots`. Logs, progress and flag files are not copied. |
 | `setup.*` / `play.*` / `client.*` / `server.*` / `watch.*` | Setup, launch Claude, start a headless client, run a local server, open a bot in your browser. |
 | `share.*` | Share your local server with friends over Tailscale. |
 
@@ -77,6 +77,9 @@ git submodule update --remote rs-sdk
 cd rs-sdk && bun install && cd server/webclient && bun install
 cd ../../.. && git commit -am "Bump rs-sdk"
 ```
+
+`server.*` rebuilds the browser client after an update. Stop the server first, and back up
+`rs-sdk/server/engine/data/` (player saves and the Grand Exchange).
 
 Update when a script fails with "Client out of date" or the lite client exits with code 3. That
 means the server moved to a newer game revision.

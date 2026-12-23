@@ -8,15 +8,6 @@ import { helpers } from './lib';
 // zombie (blue) -> Melzar (magenta) -> lesser demon (green) -> chest with the map part.
 //   STEP=floor NPC="giant rat" KEY=red bun bots/sam/melzars_maze.ts   # kill, take key, open door
 //   STEP=climb X=2928 Z=3256 DIR=up bun bots/sam/melzars_maze.ts      # use one specific ladder
-// Every key drops as plain "Key" and every keeper drops one each kill, so a wrong door only costs a kill.
-// Route that worked (2026-10-26):
-//   enter -> red key, DOOR=2926,3253 -> climb up 2928,3256 (L1) -> ghost orange key ->
-//   (the first orange door 2931,3250 leads to a dead end; via ladder 2929,3245 and door 2928,3246 get
-//   another ghost key for DOOR=2931,3253) -> climb up 2934,3254 (L2) -> skeleton yellow key,
-//   DOOR=2924,3249 -> walk the west/south strip to 2939,3241 -> climb down 2940,3240 (L1) ->
-//   climb down 2937,3240 (L0) -> climb down 2932,3240 ("funladdertop", drops into the cellar) ->
-//   zombie blue DOOR=2931,9643 -> Melzar magenta DOOR=2929,9652 -> lesser demon green DOOR=2936,9655
-//   -> chest (2935, 9657). Out: ladder 2939,9657, open 2938,3252, then the maze key on the front door.
 const STEP = process.env.STEP ?? 'scan';
 const DOOR = { x: 2941, z: 3248 };
 
