@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
+import { daily } from './economy';
 import { diff } from './events';
-import { bestOf } from './public';
 import { decode, level, RARE, type Bot } from './save';
 
 // bun test ./tools/highlights
@@ -12,9 +12,8 @@ test('reports only what changed, best first', () => {
     expect(diff(a, b).map(e => [e.kind, e.what, e.n])).toEqual([['rare', 'Abyssal whip', 1], ['quest', 'Dragon Slayer', 1], ['level', 'Slayer', 20], ['coins', 'coins', 1e6], ['kills', 'kbd', 2], ['grind', 'Slayer', 5000]]);
     expect(diff(b, b)).toEqual([]);
 });
-test('the website reel merges a skill that levelled twice', () => {
-    const ev = (from: number, n: number) => ({ events: [{ bot: 'sam', kind: 'level' as const, what: 'Slayer', from, n }] });
-    expect(bestOf({ sam: bot() }, [ev(29, 45), ev(1, 29)]).filter(e => e.kind === 'level')).toMatchObject([{ from: 1, n: 45 }]);
+test('days without trades show as zero', () => {
+    expect(daily([{ day: '2026-12-01', n: 4 }, { day: '2026-12-03', n: 2 }], Date.parse('2026-12-04T09:00:00Z')).map(d => d.n)).toEqual([4, 0, 2, 0]);
 });
 test('a counter that was reset is not an achievement', () => expect(diff({ sam: bot({ counts: { kbd: 353 } }) }, { sam: bot({ counts: { kbd: 2 } }) })).toEqual([]));
 test('level curve matches the server', () => { expect([level(0), level(465_340 - 10), level(465_340), level(9_984_580)]).toEqual([1, 54, 55, 99]); });

@@ -31,7 +31,7 @@ function questList() {
         .filter((q): q is { name: string; varp: number; done: number } => q.varp !== undefined && !!q.done);
 }
 
-function objNames() {
+export function objNames() {
     const names = new Map<string, string>();
     for (const f of new Bun.Glob('**/*.obj').scanSync(SCRIPTS))
         for (const m of readFileSync(`${SCRIPTS}/${f}`, 'utf8').matchAll(/^\[(\w+)\]\r?\n(?:(?!\[).*\r?\n)*?name=(.+?)\r?$/gm)) names.set(m[1]!, m[2]!);

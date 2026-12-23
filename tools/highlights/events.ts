@@ -14,7 +14,7 @@ export function diff(before: Record<string, Bot>, now: Record<string, Bot>): Eve
             const maxed = Object.values(b.levels).filter(l => l === 99).length;
             const top = Object.entries(b.counts).sort((x, y) => y[1] - x[1])[0];
             const [what, n] = top && maxed < 10 ? top : ['skills at 99', maxed];
-            out.push({ bot, kind: 'career', what, n });
+            if (n) out.push({ bot, kind: 'career', what, n });
             for (const [r, c] of Object.entries(b.rares)) if (/^(dragon|shield|abyssal|granite)/i.test(r)) out.push({ bot, kind: 'rare', what: r, n: c });
             continue;
         }

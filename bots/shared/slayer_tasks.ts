@@ -11,11 +11,11 @@ export const DUNGEONS = {
     fremennik: { down: { x: 2797, z: 3613 }, up: { x: 2808, z: 10002 }, bank: 'falador' },
 } as const satisfies Record<string, { down: Pt; up: Pt; bank: keyof typeof BANKS }>;
 
-export type Place = { npc: RegExp; at: Pt; dungeon?: keyof typeof DUNGEONS; gate?: true; bank?: keyof typeof BANKS };
+export type Place = { npc: RegExp; at: Pt; dungeon?: keyof typeof DUNGEONS; gate?: true; bank?: keyof typeof BANKS; boat?: true; mirror?: true };
 
-// Keyed by the task name the enchanted gem gives, lowercase. `gate` needs the dusty key.
-// shortcut: no entry for tasks that need a boat, a rope, a quest or special gear (fire giants, trolls, kalphite, dogs,
-// monkeys, turoth...). slayer.ts swaps those at Turael; add one here when Turael himself hands it out and it gets stuck.
+// Keyed by the task name the enchanted gem gives, lowercase. `gate` needs the dusty key, `boat` the 30gp ship to
+// Karamja, `mirror` a mirror shield (their gaze drains stats).
+// shortcut: no entry for tasks that need a rope, a quest or other special gear (fire giants, trolls, kalphite, turoth...). slayer.ts swaps those at Turael; add one here when Turael himself hands it out and it gets stuck.
 export const PLACES: Record<string, Place> = {
     // Vannaka
     'hill giants': { npc: /^hill giant$/i, at: { x: 3107, z: 9835 }, dungeon: 'edgeville' },
@@ -29,7 +29,12 @@ export const PLACES: Record<string, Place> = {
     'ogres': { npc: /^ogre$/i, at: { x: 2500, z: 3092 } },
     'pyrefiends': { npc: /^pyrefiend$/i, at: { x: 2758, z: 10004 }, dungeon: 'fremennik' },
     'jellies': { npc: /^jelly$/i, at: { x: 2703, z: 10025 }, dungeon: 'fremennik' },
+    'cockatrice': { npc: /^cockatrice$/i, at: { x: 2791, z: 10036 }, dungeon: 'fremennik', mirror: true },
+    'basilisks': { npc: /^basilisk$/i, at: { x: 2738, z: 10008 }, dungeon: 'fremennik', mirror: true },
     // Turael, for swapped tasks
+    // The bigger groups are south of a jungle strip at 2766,3147 that the path map wrongly shows as open.
+    'monkeys': { npc: /^monkey$/i, at: { x: 2877, z: 3154 }, boat: true },
+    'dogs': { npc: /^guard dog$/i, at: { x: 2659, z: 3480 } },
     'goblins': { npc: /^goblin$/i, at: { x: 2954, z: 3500 } },
     'cave crawlers': { npc: /^cave crawler$/i, at: { x: 2787, z: 9996 }, dungeon: 'fremennik' },
     'zombies': { npc: /^zombie$/i, at: { x: 3146, z: 9892 }, dungeon: 'edgeville' },

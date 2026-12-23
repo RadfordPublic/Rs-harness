@@ -48,10 +48,13 @@ When you exit Claude Code, your bots are copied back into `bots/` here. Commit t
 
 ### Dropping in to see progress
 
-- **`.\highlights.ps1`** (or `./highlights.sh`) plays a highlight reel of what your bots really achieved since you last
-  ran it: levels, 99s, quests, rare drops, kill counts. Each bot has its own channel and host. It reads the server saves
-  only, so it's safe while bots play. Hosts and lines are in `tools/highlights/personas.ts`; tests: `bun test ./tools/highlights`.
+- **`.\highlights.ps1`** (or `./highlights.sh`) opens your bots' page: how close sam is to the abyssal whip, a map replay of
+  his recorded Slayer trips with every decision, the market the bots run, and what each one achieved since you last ran it.
+  It only reads files, so it's safe while bots play. Personalities are in `tools/highlights/personas.ts`; tests: `bun test ./tools/highlights`.
   `bun tools/highlights/index.ts --public <index.html>` writes the version for a website: no login names, no local links.
+- **`.\social.ps1`** lets the bots talk: Claude reads the world chat, answers in character, and lets the sellers change
+  their real Grand Exchange prices (1 to 50 gp). The scripts keep doing the playing. It uses your Claude plan, at most 20
+  short Haiku calls an hour (`$env:HOURLY`), and only while its window is open. Tests: `bun test ./tools/social.test.ts`.
 - **`.\world.ps1 sam`** opens the live 3D view ([rs-world](https://github.com/MaxBittker/rs-world), cloned next to
   `rs-sdk`), following that bot. It needs `server.ps1` running, which turns the live feed on. If you share your server
   (`share.ps1`), friends can read the feed too: positions and public chat, no passwords.
@@ -75,7 +78,7 @@ bun sdk/cli.ts mybotname                    # check position, inventory, skills
 | `bots/<name>/` | Your bot scripts, tracked in git. `bot.env` is gitignored. |
 | `tools/bots-sync.ts` | `save` copies `rs-sdk/bots` to `bots/`; `restore` copies the other way but keeps files that are newer in `rs-sdk/bots`. Logs, progress and flag files are not copied. |
 | `setup.*` / `play.*` / `client.*` / `server.*` / `watch.*` | Setup, launch Claude, start a headless client, run a local server, open a bot in your browser. |
-| `highlights.*` / `world.ps1` | Highlight reel of bot achievements; live 3D view. |
+| `highlights.*` / `world.ps1` / `social.ps1` | The bots' page; live 3D view; bots that chat and set prices. |
 | `share.*` | Share your local server with friends over Tailscale. |
 
 > **Back up `bot.env`.** It holds your bot's password, and it is kept out of git on purpose because

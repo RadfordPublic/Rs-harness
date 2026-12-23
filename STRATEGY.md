@@ -16,6 +16,8 @@ How sam got there is in [MAX_SAM.md](MAX_SAM.md).
 | samrange | 109 | Ranged, Defence, HP, Prayer | 9.5M | Taverley chaos druids (`druid_loop.sh`) |
 | samwood | 69 | Magic, Woodcutting, Fletching, Crafting | 15.3M | Yew longbow alchs at Seers' (`run_loop.sh`) |
 | samfish | 34 | Fishing, Cooking | 62k | Sharks at Catherby (`shark_loop.sh`) |
+| samticker | 3 | None | 25 | Market news from the Varrock Grand Exchange, never leaves (`ticker_loop.sh`) |
+| samnoyed | 3 | None | 25 | Annoys the others; driven by Claude, no loop |
 
 `fouloyster` (combat 79) also has a save on this server but is not part of the fleet.
 
