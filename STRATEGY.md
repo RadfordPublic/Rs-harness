@@ -1,89 +1,84 @@
-# Fleet strategy: everything feeds Sam's PvM
+# Fleet strategy
 
-Local server, 25x XP. Set 2026-10-27, rewritten 2026-10-28.
+Local server, 25x XP (Slayer 10x). Rewritten 2026-12-23 from the saved characters and logs.
 
-sam's melee is maxed, so XP is no longer the goal. What sam (and samherb) produce is
-**dragonhide and gp**. Three things limit that:
+**Status: everything is stopped.** C: filled up and crashed the server on 2026-12-01. The first plan
+(train the fleet, supply sam's PvM) is done: sam is maxed and the potion and food shortages are over.
+How sam got there is in [MAX_SAM.md](MAX_SAM.md).
 
-- **Prayer.** Black dragons need protection prayer, and sam drains it in about one kill.
-- **Deaths.** Each one has cost a shield, gear and hours of downtime.
-- **Time away from the dragons.**
+## The fleet (saves of 2026-12-01)
 
-Every other bot exists to remove one of those limits.
+| Bot | Combat | Skills at 99 | Coins | Last doing |
+|---|---|---|---|---|
+| sam | 126 | All except Slayer (1) | 3.4M | King Black Dragon (`kbd_loop.sh`), 353 kills |
+| samherb | 126 | Melee, HP, Prayer (Herblore 89) | 1.0M | Green dragons (`dragon_loop.sh`), 19,354 kills, 0 deaths |
+| test1 | 126 | Melee, HP, Prayer, Mining, Herblore, Runecraft (Smithing 97) | 166k | Herb and potion loop (`herb/loop.sh`) |
+| samrange | 109 | Ranged, Defence, HP, Prayer | 9.5M | Taverley chaos druids (`druid_loop.sh`) |
+| samwood | 69 | Magic, Woodcutting, Fletching, Crafting | 15.3M | Yew longbow alchs at Seers' (`run_loop.sh`) |
+| samfish | 34 | Fishing, Cooking | 62k | Sharks at Catherby (`shark_loop.sh`) |
 
-## Where things stand (2026-10-28)
+`fouloyster` (combat 79) also has a save on this server but is not part of the fleet.
 
-| Bot | Combat | Key skills | Doing now |
-|---|---|---|---|
-| sam | 126 | 99 Att/Str/Def/Pray/Cook, Fish 97, Craft 90, Magic 78 | Black dragons with prayer potions; switches to green dragons when they run out |
-| samherb | 125 | 99 melee, Pray 95, Herb 89 | Green dragons, Wilderness. Getting a new shield; rune helm + chainbody coming from test1 |
-| test1 | 124 | 99 melee/Mining/Runecraft, Smith 97, Herb 93, Pray 82 | Prayer potions (herb loop), with a one-off rune armour job for samherb |
-| samwood | 69 | 99 Magic/WC/Fletching/Crafting | Yew longbow alch loop at Seers'; the fleet's bank (~2.6M gp) |
-| samfish | 34 | 99 Fishing/Cooking | Sharks at Catherby, listed on the GE for the fleet |
-| samrange | 70 | Ranged 99, HP 89 | Chaos druids in Taverley Dungeon for herbs (`druid_loop.sh`); rests at Falador bank (no food) |
+## Stock worth using
+
+- **sam:** 34,203 sharks, 2,090 prayer potions, 1,705 antipoisons, 412 black dragonhides, 888 dragon bones.
+- **samherb:** 19,391 green dragonhides, 11,212 nature runes, 2,360 dragon bones (1,886 more on the GE).
+- **samrange:** about 1,000 unidentified ranarr and 10,800 other unidentified herbs.
+- **test1:** 8,405 guam, 4,640 tarromin, 4,409 marrentill, 1,537 irit, 1,357 kwuarm.
 
 ## Roles
 
-1. **sam - the fighter.**
-   - Black dragons in Taverley Dungeon (`black_loop.sh`). With prayer potions that's about 7 kills
-     per trip; without them, one kill per altar trip.
-   - So when the bank and the GE have no potions left, the loop does 6 rounds of green dragons
-     (`dragon_loop.sh`: craft and alch the hides) and then tries black dragons again.
-     `touch bots/sam/GREEN` forces green dragons.
-2. **samherb - the second fighter.**
-   - Green dragons in the Wilderness: 216 kills in 10 trips with no armour and no prayer.
-   - Wears gifted rune armour automatically at the bank (helm, chainbody, platebody, platelegs).
-3. **test1 - the apothecary and armourer.**
-   - Herb loop (`herb/loop.sh`): chaos druids for ranarr; every 3rd run it brews prayer potions
-     (picking its own snape grass) and lists them on the GE at 1gp for sam.
-   - Smiths rune armour on request: `TO=<bot> PRODUCTS="Rune full helm,Rune chainbody" rune.ts`.
-     Smithing 97 covers full helm (92), chainbody (96) and kiteshield (97), but not platebody or legs (99).
-   - Never sell its runes for gp.
-4. **samwood - the bank.** Alch loop at Seers' (standing goal). Pays for one-offs, such as restocking
-   samrange after a death.
-5. **samfish - the cook.** Fishes sharks and lists them on the GE at 1gp.
-6. **samrange - the ranger.**
-   - A long-term project: Ranged 70 for black d'hide. sam needs Crafting 79+ to make the bodies.
-   - Uses supplies rather than producing them, so it never takes priority over the fighters.
-   - Avoids the dark wizards' circle south of Varrock (it died there once).
+- **sam** fights bosses and does one-off crafting and smithing for the fleet, including rune platebodies
+  and platelegs (Smithing 99).
+- **samherb** hunts green dragons in the Wilderness.
+- **test1** makes potions.
+- **samrange** gathers herbs from chaos druids.
+- **samwood** is the bank.
+- **samfish** supplies sharks. sam's stock is large enough that this is no longer urgent.
 
-## Safety (the biggest lesson of 2026-10-28)
+## Before restarting
 
-Both deaths came from **scripts crashing or being taken over**, not from losing fights: a bot left idle
-among dragons dies. The rules now:
+1. Check free space on C:. Two of the three long outages came from a full disk.
+2. Start `server.ps1`, then one client per bot (`client.ps1 <bot>`), then the loops.
+3. Watch the first round of each loop. None has been run on the December rs-sdk update yet.
+
+## Next (suggestions, not decided)
+
+1. **Make the loops safe to leave alone.**
+   - Stop, or back off, when no game client is attached. After the crash samwood and samfish each retried
+     about 4,200 times.
+   - Save progress files through a temp file and rename, as `test1/herb/druid_herbs.ts` does. `kbd.ts` now
+     survives an empty file, but it and the dragon scripts still write in place.
+   - Free finished GE slots: 401 of sam's shark buys failed because every slot was full.
+2. **Slayer for sam**, the only skill left. It is new in this SDK and needs a new script.
+3. **Turn stock into gp:** samherb's green hides and nature runes suit sam's craft-and-alch run (`hides_loop.sh`).
+4. **Gear gaps:**
+   - samherb has rune platelegs in the bank but isn't wearing them, and has no rune platebody.
+   - samrange wears no body armour. sam has a black d'hide body banked.
+   - samrange was down to 317 bronze arrows.
+
+## Safety
 
 - **One script per bot.** Every loop sources `bots/shared/busy.sh`.
-- **Run away when a round fails.** When a round fails or stops, the dragon loops run `bots/shared/flee.ts`
-  before exiting: it eats and walks to Edgeville bank (Wilderness) or climbs out of Taverley Dungeon.
-- **Keep the full output.** Loops save each round's raw output (samherb: `last_round.log`),
-  including `[Runner]` errors, so a failed round can be diagnosed.
-- **Free replacement shields.** Duke Horacio's "Dragonfire shield" is free to sam
-  (`spare_shields.ts STEP=shields`); `bots/sam/reshield_samherb.sh` re-equips samherb.
+- **Never leave a bot idle among dragons.** That, not lost fights, caused the first deaths. The dragon loops
+  run `bots/shared/flee.ts` when a round fails.
+- **Leave with food in hand.** Black dragons follow you out, so `black_dragons.ts` leaves at 8 food and keeps
+  protection prayer on until it is up the ladder.
+- **Free replacement shields:** Duke Horacio's "Dragonfire shield" (`spare_shields.ts STEP=shields`).
+- **Saves:** the Grand Exchange database holds the authoritative save of every bot that has used the GE. The
+  crash left their `.sav` files empty, so never delete `rs-sdk/server/engine/data/market.sqlite*`.
 
 ## Supplies
 
-- **Supplies go through the Grand Exchange.** Suppliers list surplus at 1gp
-  (`bots/shared/ge.ts MODE=sell ITEMS="<regex>:all"`). Consumers buy with `MODE=buy` or `geBuy()`.
-  GE buys arrive as **bank notes**: scripts must bank the notes and withdraw real items. Noted potions
-  can't be drunk, which once left sam fighting at 0 prayer.
-- One-off items (gear, coins) are traded at Edgeville bank. The receiver uses `get_gift.ts FROM=<bot>`,
-  or the giver writes `bots/<receiver>/GIFT_READY` and the receiver's dragon loop picks it up.
+- Suppliers list surplus on the Grand Exchange at 1gp (`bots/shared/ge.ts MODE=sell ITEMS="<regex>:all"`);
+  consumers use `MODE=buy` or `geBuy()`.
+- GE buys arrive as **bank notes**. Bank them and withdraw real items: noted potions can't be drunk.
+- Gear and coins are traded at Edgeville bank with `get_gift.ts FROM=<bot>` or a `GIFT_READY` file.
 - Never list runes.
-
-## Next
-
-1. **Prayer potions flowing**, then sam goes back to black dragons. Track the GE listing.
-2. **Put samwood's ~2.6M gp to use.** Options:
-   - Heroes' Quest for the dragon battleaxe.
-   - Blue dragons (Taverley; dusty key already owned).
-   - The King Black Dragon once potions flow (`bots/sam/kbd.ts` exists).
-3. **samrange** reaches Ranged 70, and sam crafts black d'hide from the banked hides.
 
 ## Rules for every bot
 
-- Run from `rs-sdk/`: `bun --env-file=bots/<bot>/bot.env bots/<bot>/<script>.ts`. Each bot needs its
-  headless client (`server/webclient`: `bun src/lite/runner.ts <bot>`).
+- Run from `rs-sdk/`: `bun --env-file=bots/<bot>/bot.env bots/<bot>/<script>.ts`.
 - Never commit `bot.env`. Sync scripts with `bun tools/bots-sync.ts save`.
-- Write findings to the bot's `lab_log.md`. Sam's full earlier log is in
-  `rs-sdk/bots/sam/lab_log_history.md`.
+- Write findings to the bot's `lab_log.md`. sam's early log is in `bots/sam/lab_log_history.md`.
 - Token budget: no scheduled reviews. Background waiters only alert on trouble.
