@@ -3,6 +3,8 @@ import type { BotActions } from '../../sdk/actions';
 import type { BotSDK } from '../../sdk';
 
 export type Pt = { x: number; z: number };
+/** Past Shantay's gate (3302, 3116), with the strip outside Al Kharid's south-west wall. The zones are in desert_heat_zones.dbrow. */
+export const inDesert = (p: Pt) => p.x >= 3200 && p.x < 3392 && p.z >= 2944 && p.z < (p.x < 3295 ? 3136 : 3117);
 
 export function helpers(bot: BotActions, sdk: BotSDK) {
     const pos = () => { const p = sdk.getState()!.player; return `(${p.worldX}, ${p.worldZ}, L${p.level})`; };
@@ -13,7 +15,7 @@ export function helpers(bot: BotActions, sdk: BotSDK) {
 
     // Al Kharid sits behind the toll gate (3268, 3227/3228). The pathfinder won't pay the 10gp,
     // so any walk that crosses it goes to the gate, opens it and says yes first.
-    const inKharid = (p: Pt) => p.x >= 3268 && p.z >= 3110 && p.z <= 3330;
+    const inKharid = (p: Pt) => p.x >= 3268 && p.z >= 3110 && p.z <= 3330 && !inDesert(p);
     async function crossGate() {
         const me = () => sdk.getState()!.player;
         const inside = inKharid({ x: me().worldX, z: me().worldZ });

@@ -38,9 +38,10 @@ const inLair = (x: number, z: number) => x >= 2690 && x <= 2750 && z >= 9790 && 
 
 const SHIELD = /^(dragonfire|anti-dragon) shield$/i;
 const MELEE = /(longsword|scimitar|sword|mace|dagger|battleaxe|whip|silverlight)$/i;
+const WEAPON = /^abyssal whip$/i;
 const HELM = /^(rune|adamant) full helm$/i;   // adamant until test1 smiths another rune one
-const KEEP = /^(dragonfire shield|anti-dragon shield|rune full helm|silverlight|dragon longsword|lobster|shark|(prayer potion|super attack|super strength|antipoison)\(\d\))$/i;
-const LOOT = /^(dragon bones|black dragonhide|rune longsword|adamant platebody|dragon med helm|.*rune$|rune axe|adamantite bar|runite bar|coal|iron ore|yew logs|amulet of strength|shark|.*oyster pearls?|mithril battleaxe|uncut .*|.*(key|half).*|loop half|tooth half|clue scroll|coins)$/i;
+const KEEP = /^(dragonfire shield|anti-dragon shield|rune full helm|silverlight|abyssal whip|lobster|shark|(prayer potion|super attack|super strength|antipoison)\(\d\))$/i;
+const LOOT = /^(dragon bones|black dragonhide|rune longsword|adamant platebody|dragon med helm|.*rune$|rune axe|adamantite bar|runite bar|coal|iron ore|yew logs|amulet of strength|shark|shield left half|rune (2h sword|battleaxe|sq shield|kiteshield|arrow|spear)|dragon spear|dragonstone|silver ore|.*oyster pearls?|mithril battleaxe|uncut .*|.*(key|half).*|loop half|tooth half|clue scroll|coins)$/i;
 
 const PROGRESS = join(import.meta.dir, 'kbd_progress.json');
 type Progress = { kills: number; trips: number; deaths: number; loot: Record<string, number> };
@@ -120,7 +121,7 @@ await runScript(async ({ bot, sdk }) => {
         for (const it of sdk.getInventory().filter(i => FOOD_RE.test(i.name) && i.count > 1)) await bot.depositItem(it, -1);
         await depositLoot();
         if (!h.has(SHIELD) && !sdk.getEquipment().some(e => SHIELD.test(e.name))) await bot.withdrawItem(SHIELD, 1).catch(() => {});
-        if (!h.has(/^dragon longsword$/i) && !sdk.getEquipment().some(e => /^dragon longsword$/i.test(e.name))) await bot.withdrawItem(/^dragon longsword$/i, 1).catch(() => {});
+        if (!h.has(WEAPON) && !sdk.getEquipment().some(e => WEAPON.test(e.name))) await bot.withdrawItem(WEAPON, 1).catch(() => {});
         if (!h.has(HELM) && !sdk.getEquipment().some(e => HELM.test(e.name)) && sdk.getBankItems().some(i => HELM.test(i.name))) await bot.withdrawItem(HELM, 1).catch(() => {});
         // Fullest potions first.
         for (const dose of [4, 3, 2, 1]) {
@@ -219,11 +220,7 @@ await runScript(async ({ bot, sdk }) => {
     async function gearUp() {
         if (h.has(SHIELD)) console.log('shield:', (await bot.equipItem(SHIELD)).success);
         if (h.has(HELM)) console.log('helm:', (await bot.equipItem(HELM)).success);
-        if (sdk.findInventoryItem(/^dragon longsword$/i)) await bot.equipItem(/^dragon longsword$/i);
-        // Stab is its weakest side (70 vs 90): longsword Lunge.
-        const cs = sdk.getState()?.combatStyle;
-        const stab = cs?.styles.find(s => /stab|lunge/i.test(s.name));
-        if (stab && cs?.currentStyle !== stab.index) await sdk.sendSetCombatStyle(stab.index);
+        if (h.has(WEAPON)) await bot.equipItem(WEAPON);
     }
 
     let dropAt: { x: number; z: number } | null = null;

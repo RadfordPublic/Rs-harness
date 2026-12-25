@@ -1,7 +1,7 @@
 import type { BotSDK } from '../../sdk';
 import { loadProgress, saveProgress } from './progress';
 
-/** [seconds, x, z, hp, food] and [seconds, kind, what the bot decided]. Replayed by tools/highlights. */
+/** [seconds, x, z, hp, food] and [seconds, kind, what the bot decided]. */
 export type Trip = { title: string; at: string; path: [number, number, number, number, number][]; notes: [number, string, string][]; outcome: string };
 const KEEP = 6;
 

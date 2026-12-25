@@ -48,8 +48,8 @@ When you exit Claude Code, your bots are copied back into `bots/` here. Commit t
 
 ### Dropping in to see progress
 
-- **`.\highlights.ps1`** (or `./highlights.sh`) opens your bots' page: how close sam is to the abyssal whip, a map replay of
-  his recorded Slayer trips with every decision, the market the bots run, and what each one achieved since you last ran it.
+- **`.\highlights.ps1`** (or `./highlights.sh`) opens your bots' page: the race between the models, each bot's photo, skills
+  and bank, and what each one achieved since you last ran it. Item pictures need the server running. New photos: `tools/highlights/shots.ts`.
   It only reads files, so it's safe while bots play. Personalities are in `tools/highlights/personas.ts`; tests: `bun test ./tools/highlights`.
   `bun tools/highlights/index.ts --public <index.html>` writes the version for a website: no login names, no local links.
 - **`.\social.ps1`** lets the bots talk: Claude reads the world chat, answers in character, and lets the sellers change

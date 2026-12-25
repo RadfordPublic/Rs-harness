@@ -2,7 +2,7 @@
 
 Local server, 25x XP (Slayer 10x). Rewritten 2026-12-23 from the saved characters and logs.
 
-**Status: everything is stopped.** C: filled up and crashed the server on 2026-12-01. The first plan
+C: filled up and crashed the server on 2026-12-01. The first plan
 (train the fleet, supply sam's PvM) is done: sam is maxed and the potion and food shortages are over.
 How sam got there is in [MAX_SAM.md](MAX_SAM.md).
 
@@ -10,14 +10,12 @@ How sam got there is in [MAX_SAM.md](MAX_SAM.md).
 
 | Bot | Combat | Skills at 99 | Coins | Last doing |
 |---|---|---|---|---|
-| sam | 126 | All except Slayer (48 and climbing) | 3.4M | Slayer tasks (`slayer_loop.sh`), King Black Dragon between (`kbd_loop.sh`) |
+| sam | 126 | All 20 | 3.4M | Slayer tasks (`slayer_loop.sh`), finished 25 December |
 | samherb | 126 | Melee, HP, Prayer (Herblore 89) | 1.0M | Green dragons (`dragon_loop.sh`), 19,354 kills, 0 deaths |
 | test1 | 126 | Melee, HP, Prayer, Mining, Herblore, Runecraft (Smithing 97) | 166k | Herb and potion loop (`herb/loop.sh`) |
 | samrange | 109 | Ranged, Defence, HP, Prayer | 9.5M | Taverley chaos druids (`druid_loop.sh`) |
 | samwood | 69 | Magic, Woodcutting, Fletching, Crafting | 15.3M | Yew longbow alchs at Seers' (`run_loop.sh`) |
 | samfish | 34 | Fishing, Cooking | 62k | Sharks at Catherby (`shark_loop.sh`) |
-| samticker | 3 | None | 25 | Market news from the Varrock Grand Exchange, never leaves (`ticker_loop.sh`) |
-| samnoyed | 3 | None | 25 | Annoys the others; driven by Claude, no loop |
 
 `fouloyster` (combat 79) also has a save on this server but is not part of the fleet.
 
@@ -46,8 +44,8 @@ How sam got there is in [MAX_SAM.md](MAX_SAM.md).
 
 ## Next (suggestions, not decided)
 
-1. **Priest in Peril for sam.** `slayer_loop.sh` trains Slayer from Vannaka's tasks now, but the Slayer Tower (and the
-   abyssal whip, at 85) is behind that quest and there's no script for it. Task spots: `bots/shared/slayer_tasks.ts`.
+1. **Dragon armor for sam.** Platelegs from steel dragons in Brimhaven Dungeon (1 in 256), the chainbody from the Kalphite
+   Queen (1 in 128), and the square shield from its two halves (needs Legends' Quest). It has the med helm.
 2. **Turn stock into gp:** samherb's green hides and nature runes suit sam's craft-and-alch run (`hides_loop.sh`).
 3. **samherb's body armour:** a rune platebody needs Dragon Slayer, so the rune chainbody is its best until it does the quest.
 
