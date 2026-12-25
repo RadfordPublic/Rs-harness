@@ -1,24 +1,28 @@
 import { runScript } from '../../sdk/runner';
-import { helpers, type Pt } from '../shared/lib';
+import { helpers, inDesert as desert, type Pt } from '../shared/lib';
 import { recordTrip } from '../shared/trip';
-import { BANKS, DUNGEONS, parseTask, PLACES, type Place } from '../shared/slayer_tasks';
+import { morytania } from '../shared/morytania';
+import { DOCKS, sail } from '../shared/ship';
+import { BANKS, DUNGEONS, GEAR, parseTask, PLACES, type Place } from '../shared/slayer_tasks';
 
 // One Slayer task from start to finish: read the enchanted gem, get a task from Vannaka if there is none (Turael swaps
-// one we can't do), then bank and hunt until it's done. slayer_loop.sh repeats it to LEVEL.
+// one we can't do), then bank and hunt until it's done. slayer_loop.sh repeats it to 99. LEVEL=85 hunts the whip from there instead.
 //   bun --env-file=bots/sam/bot.env bots/sam/slayer.ts        STEP=task only shows or fetches the task
 const STEP = process.env.STEP ?? 'run';
-const LEVEL = Number(process.env.LEVEL ?? 85);   // abyssal demons
-const FOOD = Number(process.env.FOOD ?? 18);
-const EAT_AT = 55, LEAVE_FOOD = 3;
+const LEVEL = Number(process.env.LEVEL ?? 99);   // 85: abyssal demons
+let FOOD = Number(process.env.FOOD ?? 18);
+const EAT_AT = 55, LEAVE_FOOD = 5;
 
-const VANNAKA: Pt = { x: 3147, z: 9914 }, TURAEL: Pt = { x: 2931, z: 3536 };
-const FOOD_RE = /^shark$/i, GEM = /^enchanted gem$/i, KEY = /^dusty key$/i, COINS = /^coins$/i;
-const SHIELD = /^(dragonfire|anti-dragon) shield$/i, MIRROR = /^mirror shield$/i;
+const VANNAKA: Pt = { x: 3147, z: 9914 }, TURAEL: Pt = { x: 2931, z: 3536 }, NED: Pt = { x: 3099, z: 3258 };
+const ROPE = /^rope$/i, PASS = /^shantay pass$/i;
+const FOOD_RE = /^shark$/i, GEM = /^enchanted gem$/i, KEY = /^dusty key$/i, WHIP = /^abyssal whip$/i, COINS = /^coins$/i;
+const SHIELD = /^(dragonfire|anti-dragon) shield$/i, HELM = /^(rune full|dragon med) helm$/i, AMULET = /^amulet of strength$/i, POT = /^prayer potion\([1-4]\)$/i, BOOSTS = [/^super attack\(\d\)$/i, /^super strength\(\d\)$/i];
 const LOOT = /^(clue scroll|half of a key|shield left half|dragon (?!bones).*|dragonstone|abyssal whip|granite .*|mystic .*|rune (?!essence).*|(nature|law|death|blood|chaos) rune|runite bar|adamantite bar|uncut .*|dragon ?hide|dragon bones)$/i;
 
 await runScript(async ({ bot, sdk }) => {
     const h = helpers(bot, sdk);
     const rec = recordTrip(sdk, `${import.meta.dir}/trips_progress.json`, FOOD_RE);
+    const mory = morytania(bot, sdk);
     const me = () => sdk.getState()!.player!;
     const slayer = () => sdk.getSkill('Slayer')!;
     const near = (t: Pt, d: number) => Math.max(Math.abs(me().worldX - t.x), Math.abs(me().worldZ - t.z)) <= d;   // tiles, like walkTo
@@ -26,30 +30,27 @@ await runScript(async ({ bot, sdk }) => {
     const worn = (re: RegExp) => sdk.getEquipment().some(e => re.test(e.name));
     // Karamja: everything south of Musa Point's dock.
     const onKaramja = () => !underground() && me().worldX > 2740 && me().worldX < 2970 && me().worldZ < 3190;
+    let eating = false;
     async function eat() {
-        if (me().hp >= EAT_AT || !h.has(FOOD_RE)) return;
+        if (eating || me().isDead || me().hp >= EAT_AT || !h.has(FOOD_RE)) return;
         const hp = me().hp;
-        await bot.eatFood(FOOD_RE);
+        eating = true;
+        try { await bot.eatFood(FOOD_RE); } finally { eating = false; }
         rec.note('eat', `Down to ${hp} health. Ate a shark, ${h.count(FOOD_RE)} left.`);
     }
 
-    // The 30gp ship between Port Sarim and Musa Point. It docks with sam on deck, a gangplank from the shore.
-    async function sail(toKaramja: boolean) {
+    // The 30gp ship between Port Sarim and Musa Point.
+    async function crossSea(toKaramja: boolean) {
+        const dock = toKaramja ? DOCKS.sarim : DOCKS.musa;
         rec.note('travel', toKaramja ? 'Taking the boat to Karamja.' : 'Taking the boat back to the mainland.');
-        await go(toKaramja ? { x: 3027, z: 3218 } : { x: 2954, z: 3149 }, 'the ship', 3);
-        await h.talk(toKaramja ? /^(captain tobias|seaman .*)$/i : /^customs officer$/i, [/yes please/i, /can i journey on this ship/i, /search away/i, /^ok\.?$/i]);
-        await sdk.waitForCondition(() => onKaramja() === toKaramja, 30_000).catch(() => {});
-        await h.chat();
-        for (let i = 0; i < 3 && me().level > 0; i++) {
-            const plank = (await sdk.scanNearbyLocs(6)).find(l => /gangplank/i.test(l.name));
-            if (plank) await bot.interactLoc(plank, 1);
-            await sdk.waitForCondition(s => s.player!.level === 0, 6_000).catch(() => {});
-        }
-        if (onKaramja() !== toKaramja || me().level > 0) throw new Error(`stuck: the ship left sam at ${h.pos()}`);
+        await go(dock, 'the ship', 3);
+        await sail(bot, sdk, dock);
     }
 
     async function go(t: Pt, label: string, d = 4) {   // walkTo gives up after 2 minutes, so keep going from there
-        for (let i = 0; i < 12 && !near(t, d); i++) { await eat(); await bot.walkTo(t.x, t.z, Math.max(0, d - 1)); }
+        const snack = setInterval(() => void eat().catch(() => {}), 1_200);   // things hit him on the way too
+        try { for (let i = 0; i < 12 && !near(t, d); i++) await h.walk(t, label, Math.max(0, d - 1)); }   // h.walk pays the Al Kharid toll
+        finally { clearInterval(snack); }
         if (!near(t, d)) throw new Error(`stuck: could not reach ${label} from ${h.pos()}`);
     }
 
@@ -66,9 +67,63 @@ await runScript(async ({ bot, sdk }) => {
         if (!near(up, 12)) { await h.scan(`no way into ${d}`); throw new Error(`stuck: could not enter ${d} at ${h.pos()}`); }
     }
 
+    // The Slayer Tower: the front stairs join the ground and first floors, the west ones the first and second.
+    async function floor(to: number) {
+        for (let i = 0; i < 8 && me().level !== to; i++) {
+            const from = me().level;
+            await go(from === 0 ? { x: 3438, z: 3538 } : from === 2 ? { x: 3417, z: 3541 } : to === 2 ? { x: 3415, z: 3543 } : { x: 3433, z: 3538 }, 'the tower stairs');
+            const s = (await sdk.scanNearbyLocs(8)).filter(l => /^staircase$/i.test(l.name)).sort((a, b) => a.distance - b.distance)[0];
+            if (s) await bot.interactLoc(s, 1);
+            await sdk.waitForCondition(() => me().level !== from, 6_000).catch(() => {});
+        }
+        if (me().level !== to) throw new Error(`stuck: the tower stairs at ${h.pos()}`);
+    }
+
+    // The kalphite hive: a rope from Ned, a pass from Shantay, through his gate and down the hole. The rope stays there.
+    const inHive = () => underground() && me().worldX > 3450 && me().worldZ < 9540;
+    const inDesert = () => desert({ x: me().worldX, z: me().worldZ });
+    async function hive(goIn: boolean) {
+        const use = async (name: RegExp, op: RegExp, ok: () => boolean, before?: () => Promise<unknown>) => {
+            for (let i = 0; i < 5 && !ok(); i++) {
+                await before?.();
+                const l = (await sdk.scanNearbyLocs(8)).filter(l => name.test(l.name) && l.optionsWithIndex.some(o => op.test(o.text))).sort((a, b) => a.distance - b.distance)[0];
+                if (l) await bot.interactLoc(l, op);
+                await sdk.waitForCondition(s => ok() || s.dialog.isOpen, 6_000).catch(() => {});
+                await h.chat([/doesn't scare me/i]);
+                await sdk.waitForCondition(ok, 4_000).catch(() => {});
+            }
+            if (!ok()) { await h.scan(`no way past ${name}`); throw new Error(`stuck: ${name} at ${h.pos()}: ${h.messages().slice(-2).join(' ')}`); }
+        };
+        const gate = /^shantay pass$/i, doorway = /^(go|walk|pass)-?\s?through$/i;
+        if (!goIn) {
+            rec.note('travel', 'Climbing out of the hive and leaving the desert.');
+            if (inHive()) { await go({ x: 3483, z: 9510 }, 'the rope out'); await use(/^rope$/i, /climb-up/i, () => !underground()); }
+            await go({ x: 3304, z: 3114 }, 'the desert side of the pass');
+            return use(gate, doorway, () => !inDesert());
+        }
+        if (!h.has(ROPE)) { await go(NED, 'Ned'); await h.talk(/^ned$/i, [/i would like some rope/i, /please sell me some rope/i]); }
+        if (!h.has(ROPE)) throw new Error('stuck: no rope from Ned');
+        rec.note('travel', 'Bought a rope. Off to the desert.');
+        await go({ x: 3304, z: 3121 }, 'Shantay');
+        if (!h.has(PASS) && (await bot.openShop(/^shantay$/i)).success) { await bot.buyFromShop(PASS, 1); await bot.closeShop(); }
+        if (!h.has(PASS)) throw new Error('stuck: no pass from Shantay');
+        await use(gate, doorway, inDesert);
+        await go({ x: 3227, z: 3111 }, 'the hive entrance');
+        await use(/^tunnel entrance$/i, /climb-down/i, underground, async () => {
+            const hole = (await sdk.scanNearbyLocs(8)).find(l => /^tunnel entrance$/i.test(l.name));
+            if (hole && !hole.optionsWithIndex.some(o => /climb-down/i.test(o.text)) && h.has(ROPE)) { await bot.useItemOnLoc(ROPE, hole); await sdk.waitForTicks(3); }
+        });
+    }
+
     let beyondGate = false;
     async function leave() {
-        if (onKaramja()) return sail(false);
+        if (onKaramja()) return crossSea(false);
+        if (inHive() || inDesert()) return hive(false);
+        if (mory.there() || mory.below()) {
+            await floor(0);
+            rec.note('travel', 'Heading back under the river, out of Morytania.');
+            return mory.cross(false);
+        }
         if (!underground()) return;
         if (me().worldX < 2924 && near({ x: 2880, z: 9820 }, 60) && !near(DUNGEONS.taverley.up, 12) && beyondGate) await h.dustyGate(false);
         const { up } = Object.values(DUNGEONS).sort((a, b) => Math.hypot(me().worldX - a.up.x, me().worldZ - a.up.z) - Math.hypot(me().worldX - b.up.x, me().worldZ - b.up.z))[0]!;
@@ -83,21 +138,36 @@ await runScript(async ({ bot, sdk }) => {
         beyondGate = false;
     }
 
-    async function bank(where: Pt, shield = SHIELD) {
-        await leave();
+    async function bank(where: Pt, gear?: RegExp, key = false) {
+        if (where !== BANKS.canifis) await leave();
+        else if (me().level > 0) await floor(0);
+        else if (!mory.there()) { await leave(); rec.note('travel', 'Going under the river into Morytania.'); await mory.cross(true); }
+        // A mirror shield replaces the shield; earmuffs and nose pegs replace the helm.
+        const wear = [gear === GEAR.mirror ? gear : SHIELD, gear && gear !== GEAR.mirror ? gear : HELM, AMULET];
         await go(where, 'bank');
+        await bot.deactivateAllPrayers();
         const o = await bot.openBank();
         if (!o.success) throw new Error(`stuck: bank won't open: ${o.message}`);
-        for (const it of sdk.getInventory().filter(i => !GEM.test(i.name))) await bot.depositItem(it, -1);
+        // Once per kind: 18 sharks are 18 slots, and one deposit takes them all.
+        for (const id of new Set(sdk.getInventory().filter(i => !GEM.test(i.name)).map(i => i.id))) await bot.depositItem(sdk.getInventory().find(i => i.id === id)!, -1);
         await bot.withdrawItem(COINS, 6000).catch(() => {});   // the ship, a new gem or a mirror shield (5,000)
-        if (!worn(shield) && sdk.getBankItems().some(i => shield.test(i.name))) await bot.withdrawItem(shield, 1);
-        if (sdk.getBankItems().some(i => KEY.test(i.name))) await bot.withdrawItem(KEY, 1);
+        for (const w of wear) if (!worn(w) && sdk.getBankItems().some(i => w.test(i.name))) await bot.withdrawItem(w, 1);
+        if (!h.has(GEM) && sdk.getBankItems().some(i => GEM.test(i.name))) await bot.withdrawItem(GEM, 1);
+        if (key && sdk.getBankItems().some(i => KEY.test(i.name))) await bot.withdrawItem(KEY, 1);
         await bot.withdrawItem(FOOD_RE, FOOD).catch(() => {});
+        if (pots) await bot.withdrawItem(/^prayer potion\(3\)$/i, pots);
+        if (pots) for (const re of BOOSTS) if (sdk.getBankItems().some(i => re.test(i.name))) await bot.withdrawItem(re, 3);
         const left = sdk.getBankItems().find(i => FOOD_RE.test(i.name))?.count ?? 0;
         await bot.closeBank();
-        if (h.has(shield)) await bot.equipItem(shield);
+        for (const w of wear) if (h.has(w)) await bot.equipItem(w);
+        // Each sip gives about 19 levels, up to 19 over the top, and undoes any drain.
+        for (const [i, skill] of (['Attack', 'Strength'] as const).entries()) for (let n = 0; pots && n < 8 && sdk.getSkill(skill)!.level < sdk.getSkill(skill)!.baseLevel + 12; n++) {
+            const pot = sdk.findInventoryItem(BOOSTS[i]!);
+            if (!pot) break;
+            await sdk.sendUseItem(pot.slot, 1); await sdk.waitForTicks(3);
+        }
         rec.note('bank', `At the bank: packed ${h.count(FOOD_RE)} sharks. ${left.toLocaleString('en-US')} still in the vault.`);
-        console.log(`banked | food ${h.count(FOOD_RE)}, sharks in bank ${left}`);
+        console.log(`banked | food ${h.count(FOOD_RE)}, sharks in bank ${left}${pots ? ` | attack ${sdk.getSkill('Attack')!.level} strength ${sdk.getSkill('Strength')!.level}` : ''}`);
         if (h.count(FOOD_RE) < FOOD / 2) throw new Error('not enough food');
         for (let i = 0; i < 8 && me().hp < sdk.getSkill('Hitpoints')!.baseLevel - 20; i++) await bot.eatFood(FOOD_RE);
     }
@@ -140,13 +210,27 @@ await runScript(async ({ bot, sdk }) => {
     }
 
     // Kills until the task is done or it's time to bank. Every kill that counts gives Slayer XP.
-    async function hunt(p: Place, left: number) {
-        let kills = 0, idle = 0;
+    // Without a task (the whip) there is no XP, so a kill is one seen dying.
+    // Protect from Melee stops every hit from the demons; a potion when the points run low.
+    let pots = 0;
+    async function pray() {
+        const p = sdk.getPrayerState();
+        if (!p) return;
+        const pot = sdk.getInventory().filter(i => POT.test(i.name)).sort((a, b) => a.name.localeCompare(b.name))[0];
+        if (p.prayerPoints < 25 && pot) { await sdk.sendUseItem(pot.slot, 1); await sdk.waitForTicks(3); }
+        await bot.activatePrayer('protect_from_melee');
+    }
+    let kills = 0;
+    async function hunt(p: Place, left: number, task = true) {
+        let idle = 0;
+        kills = 0;
         while (kills < left) {
+            if (h.has(WHIP)) return 'whip';
+            if (!task) { await pray(); if (!h.has(POT) && sdk.getPrayerState()!.prayerPoints < 10) return 'prayer low'; }
             if (me().isDead) return 'dead';
             await eat();
             if (h.count(FOOD_RE) <= LEAVE_FOOD) return 'food low';
-            const t = sdk.getNearbyNpcs().filter(n => p.npc.test(n.name) && n.hp !== 0 && n.reachable !== false && n.distance <= 15)
+            const t = sdk.getNearbyNpcs().filter(n => p.npc.test(n.name) && n.optionsWithIndex.some(o => /attack/i.test(o.text)) && n.hp !== 0 && n.reachable !== false && n.distance <= 15)
                 .sort((a, b) => a.distance - b.distance)[0];
             if (!t) {
                 if (++idle > 40) return 'no targets';
@@ -155,17 +239,20 @@ await runScript(async ({ bot, sdk }) => {
             }
             const xp = slayer().experience;
             if (!(await bot.attack(t)).success) { idle++; await sdk.waitForTicks(2); continue; }
-            let at: Pt = { x: t.x, z: t.z };
+            let at: Pt = { x: t.x, z: t.z }, died = false;
+            // Abyssal demons teleport themselves and sam apart, which ends the fight: look again every few seconds.
+            let gone = 0;
             await sdk.waitForCondition(s => {
                 const n = s.nearbyNpcs.find(n => n.index === t.index);
                 if (n) at = { x: n.x, z: n.z };
-                return !n || n.hp === 0 || s.player!.hp < EAT_AT || slayer().experience > xp;
+                if (n?.hp === 0 || n?.healthPercent === 0) died = true;
+                return !n || n.hp === 0 || s.player!.hp < EAT_AT || !task && (s.player!.combat.targetIndex === t.index ? (gone = 0) : ++gone) > 8 || slayer().experience > xp;
             }, 60_000).catch(() => {});
             await sdk.waitForCondition(() => slayer().experience > xp, 2_500).catch(() => {});
-            if (slayer().experience === xp) { idle++; continue; }   // still fighting (ate mid-fight), or someone else's kill
+            if (task ? slayer().experience === xp : !died) { if (task) idle++; else await loot(at); continue; }   // still fighting (ate mid-fight), or someone else's kill
             idle = 0; kills++;
-            rec.note('kill', `${t.name} down. ${left - kills} to go.`);
-            if (kills % 10 === 0) console.log(`${kills} kills, ${left - kills} to go | Slayer ${slayer().baseLevel} | hp ${me().hp} food ${h.count(FOOD_RE)}`);
+            rec.note('kill', `${t.name} down.${task ? ` ${left - kills} to go.` : ''}`);
+            if (kills % 10 === 0) console.log(`${kills} kills${task ? `, ${left - kills} to go` : ''} | Slayer ${slayer().baseLevel} | hp ${me().hp} food ${h.count(FOOD_RE)}`);
             await sdk.waitForTicks(2);
             await loot(at);
         }
@@ -176,9 +263,46 @@ await runScript(async ({ bot, sdk }) => {
     const from = slayer().baseLevel;
     try { await round(); } finally { rec.stop(`${outcome}. Slayer ${from} to ${slayer().baseLevel}.`); }
 
+    async function buyGear(kind: keyof typeof GEAR) {
+        const gear = GEAR[kind];
+        await leave();
+        await go(TURAEL, 'Turael');
+        if ((await bot.openShop(/^turael$/i)).success) { await bot.buyFromShop(gear, 1); await bot.closeShop(); }
+        await bot.equipItem(gear);
+        if (!worn(gear)) throw new Error(`not going: no ${kind} worn`);
+        rec.note('bank', { mirror: 'Bought a mirror shield, so nothing can stare back.', earmuffs: 'Bought earmuffs. Banshees scream.', peg: 'Bought a nose peg. Specters stink.' }[kind]);
+    }
+
+    // Past LEVEL: abyssal demons for the whip (1 in 512), without a task, for 3 hours a round.
+    async function whip() {
+        const p = PLACES['abyssal demons']!, end = Date.now() + 3 * 3_600_000;
+        rec.title('the abyssal whip');
+        FOOD = 8; pots = 8;
+        let total = 0;
+        // The way up passes aberrant specters: without a nose peg every hit takes 14 health and a fifth of sam's Attack and Strength.
+        await bank(BANKS.canifis, GEAR.peg);
+        if (!worn(GEAR.peg)) { await buyGear('peg'); if (STEP !== 'gear') await bank(BANKS.canifis, GEAR.peg); }
+        if (STEP === 'gear') { console.log('done: nose peg worn'); return; }
+        for (let trip = 1; Date.now() < end; trip++) {
+            await floor(2);
+            await go(p.at, 'the abyssal demons', 8);
+            const why = await hunt(p, Infinity, false);
+            total += kills;
+            console.log(`trip ${trip} over: ${why} | ${kills} abyssal demons, ${total} this round | hp ${me().hp} food ${h.count(FOOD_RE)}`);
+            outcome = why === 'whip' ? 'Got the whip' : why === 'dead' ? 'Died' : 'Still no whip';
+            if (why === 'dead') return;
+            if (why === 'no targets') throw new Error(`stuck: nothing to hunt at ${h.pos()}`);
+            await bank(BANKS.canifis, GEAR.peg);
+            if (why === 'whip') { console.log('done: the abyssal whip reached'); return; }
+        }
+        console.log('done: no whip yet');
+    }
+
     async function round() {
-        if (slayer().baseLevel >= LEVEL) { console.log(`done: Slayer ${slayer().baseLevel} reached`); return; }
         await bot.closeInterface();
+        if (slayer().baseLevel >= 99) { console.log('done: Slayer 99 reached'); return; }
+        if (slayer().baseLevel >= LEVEL) return whip();
+        if (me().combat?.inCombat) await leave();   // the gem can't be read under attack
         let task = await readTask() ?? await fetchTask('Vannaka');
         if (task && !PLACES[task.name]) { console.log(`no place for ${task.name}: swapping at Turael`); rec.note('task', `No idea how to do ${task.name}. Asking Turael for something easier.`); task = await fetchTask('Turael'); }
         if (!task || !PLACES[task.name]) throw new Error(`stuck: no place for ${task?.name ?? 'no task'}`);
@@ -186,18 +310,15 @@ await runScript(async ({ bot, sdk }) => {
 
         const p = PLACES[task.name]!;
         rec.title(`${task.left} ${task.name}`);
-        const home = BANKS[p.dungeon ? DUNGEONS[p.dungeon].bank : p.bank ?? 'falador'];
+        const home = BANKS[p.dungeon ? DUNGEONS[p.dungeon].bank : p.bank ?? (p.morytania ? 'canifis' : 'falador')], gear = p.gear && GEAR[p.gear];
         for (let trip = 1; task && trip <= 15; trip++) {
             console.log(`trip ${trip}: ${task.left} ${task.name}`);
-            await bank(home, p.mirror ? MIRROR : SHIELD);
-            if (p.mirror && !worn(MIRROR)) {
-                await go(TURAEL, 'Turael');
-                if ((await bot.openShop(/^turael$/i)).success) { await bot.buyFromShop(MIRROR, 1); await bot.closeShop(); }
-                await bot.equipItem(MIRROR);
-                if (!worn(MIRROR)) throw new Error('not going: no mirror shield worn');
-                rec.note('bank', 'Bought a mirror shield, so nothing can stare back.');
-            }
-            if (p.boat) await sail(true);
+            if (trip === 1) await bank(home, gear, p.gate);
+            if (gear && !worn(gear)) await buyGear(p.gear!);
+            if (p.boat) await crossSea(true);
+            if (p.hive) await hive(true);
+            if (p.morytania) await mory.cross(true);
+            if (p.floor) await floor(p.floor);
             if (/dragon/i.test(task.name) && !worn(SHIELD)) throw new Error('not going: no anti-dragon shield worn');
             if (p.dungeon) await enter(p.dungeon);
             if (p.gate) {
@@ -208,14 +329,14 @@ await runScript(async ({ bot, sdk }) => {
             await go(p.at, task.name, 8);
             rec.note('travel', `Found the ${task.name}.`);
             const why = await hunt(p, task.left);
-            rec.note('leave', { 'food low': `Only ${h.count(FOOD_RE)} sharks left. Going back to the bank.`, 'task done': 'Task finished!', 'no targets': 'Nothing left to fight here.', dead: 'Died.' }[why]);
+            rec.note('leave', { 'food low': `Only ${h.count(FOOD_RE)} sharks left. Going back to the bank.`, 'task done': 'Task finished!', 'no targets': 'Nothing left to fight here.', dead: 'Died.', whip: 'The whip!', 'prayer low': 'Out of prayer potions. Going back to the bank.' }[why]);
             outcome = why === 'task done' ? 'Task finished' : why === 'dead' ? 'Died' : 'Stopped';
             console.log(`trip ${trip} over: ${why} | Slayer ${slayer().baseLevel} (${Math.round(slayer().experience)} xp) hp ${me().hp} food ${h.count(FOOD_RE)}`);
             if (why === 'dead') return;
             if (why === 'no targets') throw new Error(`stuck: nothing to hunt at ${h.pos()}`);
+            await bank(home, gear, p.gate);   // a hit closes the gem's dialog, so read it at the bank
             task = await readTask();
         }
-        await bank(home);
         console.log(`done: ${task ? `${task.left} ${task.name} left` : 'task finished'} | Slayer ${slayer().baseLevel} (${Math.round(slayer().experience)} xp)`);
     }
 }, { timeout: 4 * 60 * 60_000 });

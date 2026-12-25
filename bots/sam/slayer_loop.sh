@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 . bots/shared/busy.sh  # every bun on a bot waits until that bot is free
-# sam: one Slayer task after another (bots/sam/slayer.ts) until LEVEL (85). Run from rs-sdk/:
+# sam: one Slayer task after another (bots/sam/slayer.ts) until 99. Run from rs-sdk/:
 #   nohup bash bots/sam/slayer_loop.sh >> bots/sam/slayer_loop.log 2>&1 &
 # Stops on a death or anything stuck, so a human can look, or after the task with: touch bots/sam/STOP_SLAYER
 for ((r = 1; ; r++)); do

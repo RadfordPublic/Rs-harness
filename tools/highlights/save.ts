@@ -9,7 +9,7 @@ export const SKILLS = ['Attack', 'Defence', 'Strength', 'Hitpoints', 'Ranged', '
     'Firemaking', 'Crafting', 'Smithing', 'Mining', 'Herblore', 'Agility', 'Thieving', 'Slayer', '', 'Runecraft'];
 export const RARE = /^(abyssal whip|granite (maul|legs)|shield (left|right) half|dragon (med helm|chainbody|platelegs|plateskirt|spear)|half of a key|crystal key|clue scroll|casket|.*(party|h'ween) .*|santa hat|gilded .*|.* \([gt]\)|ranger boots|robin hood hat|dragonstone|mystic .*)$/i;
 
-export type Bot = { xp: Record<string, number>; levels: Record<string, number>; quests: string[]; rares: Record<string, number>; coins: number; counts: Record<string, number> };
+export type Bot = { xp: Record<string, number>; levels: Record<string, number>; quests: string[]; rares: Record<string, number>; coins: number; counts: Record<string, number>; bank?: [item: number, count: number][] };
 
 // Kill and catch counters worth showing: [bot, label, progress file, key]
 const COUNTERS: [string, string, string, string][] = [
@@ -31,6 +31,14 @@ function questList() {
         .filter((q): q is { name: string; varp: number; done: number } => q.varp !== undefined && !!q.done);
 }
 
+/** What the game says each item is worth: 1 where it says nothing, as for coins. */
+export function objCosts() {
+    const costs = new Map<string, number>();
+    for (const f of new Bun.Glob('**/*.obj').scanSync(SCRIPTS))
+        for (const m of readFileSync(`${SCRIPTS}/${f}`, 'utf8').matchAll(/^\[(\w+)\]\r?\n(?:(?!\[).*\r?\n)*?cost=(\d+)/gm)) costs.set(m[1]!, Number(m[2]));
+    return new Map([...readFileSync(`${SERVER}/content/pack/obj.pack`, 'utf8').matchAll(/^(\d+)=(.+?)\r?$/gm)].map(m => [Number(m[1]), costs.get(m[2]!) ?? 1]));
+}
+
 export function objNames() {
     const names = new Map<string, string>();
     for (const f of new Bun.Glob('**/*.obj').scanSync(SCRIPTS))
@@ -45,6 +53,8 @@ export function level(xp: number) {
     return l;
 }
 
+const BANK = 95;   // content/pack/inv.pack
+
 // Layout: rs-sdk/server/engine/src/engine/entity/PlayerLoading.ts. Bails out on a version it wasn't written for.
 export function decode(b: Buffer) {
     let p = 0;
@@ -56,17 +66,18 @@ export function decode(b: Buffer) {
     const stats = Array.from({ length: 21 }, () => { const xp = g4(); g1(); return xp; });
     const vars = new Map<number, number>();
     for (let n = g2(); n > 0; n--) { const id = g2(); vars.set(id, varint()); }
-    const items = new Map<number, number>();
+    const items = new Map<number, number>(), bank: [number, number][] = [];
     for (let n = g1(); n > 0; n--) {
-        g2();
+        const inv = g2();
         for (let slots = g2(); slots > 0; slots--) {
             const id = g2() - 1;
             if (id === -1) continue;
             let count = g1(); if (count === 255) count = g4();
             items.set(id, (items.get(id) ?? 0) + count);
+            if (inv === BANK) bank.push([id, count]);
         }
     }
-    return { stats, vars, items };
+    return { stats, vars, items, bank };
 }
 
 export function readBots(): Record<string, Bot> {
@@ -77,7 +88,7 @@ export function readBots(): Record<string, Bot> {
         const s = decode(Buffer.from(save));
         // Anything it ever bid for on the exchange may be bought, so it isn't a find.
         const bought = new Set(db.query<{ item: number }, [string]>("SELECT DISTINCT item FROM offers WHERE side='buy' AND owner=?").all(owner).map(o => o.item));
-        const bot: Bot = { xp: {}, levels: {}, quests: quests.filter(q => (s.vars.get(q.varp) ?? 0) >= q.done).map(q => q.name), rares: {}, coins: 0, counts: {} };
+        const bot: Bot = { xp: {}, levels: {}, quests: quests.filter(q => (s.vars.get(q.varp) ?? 0) >= q.done).map(q => q.name), rares: {}, coins: 0, counts: {}, bank: s.bank };
         SKILLS.forEach((n, i) => { if (n) { bot.xp[n] = Math.floor(s.stats[i]! / 10); bot.levels[n] = level(s.stats[i]!); } });
         for (const [id, n] of s.items) {
             const name = names.get(id) ?? '';

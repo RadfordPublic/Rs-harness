@@ -1,7 +1,9 @@
 import type { Pt } from './lib';
 
 // Where to do each Slayer task: spawn points from server/content/maps, routes checked against the SDK pathfinder.
-export const BANKS = { edgeville: { x: 3094, z: 3491 }, falador: { x: 2946, z: 3368 } };
+export const BANKS = { edgeville: { x: 3094, z: 3491 }, falador: { x: 2946, z: 3368 }, canifis: { x: 3512, z: 3480 }, draynor: { x: 3092, z: 3243 } };
+// Slayer gear Turael sells: a mirror shield against stares, earmuffs against screams, a nose peg against the smell.
+export const GEAR = { mirror: /^mirror shield$/i, earmuffs: /^earmuffs$/i, peg: /^nose peg$/i };
 
 // `down` is the way in on the surface, `up` the way out below.
 export const DUNGEONS = {
@@ -11,11 +13,12 @@ export const DUNGEONS = {
     fremennik: { down: { x: 2797, z: 3613 }, up: { x: 2808, z: 10002 }, bank: 'falador' },
 } as const satisfies Record<string, { down: Pt; up: Pt; bank: keyof typeof BANKS }>;
 
-export type Place = { npc: RegExp; at: Pt; dungeon?: keyof typeof DUNGEONS; gate?: true; bank?: keyof typeof BANKS; boat?: true; mirror?: true };
+export type Place = { npc: RegExp; at: Pt; dungeon?: keyof typeof DUNGEONS; gate?: true; bank?: keyof typeof BANKS; boat?: true; gear?: keyof typeof GEAR; morytania?: true; floor?: 1 | 2; hive?: true };
 
 // Keyed by the task name the enchanted gem gives, lowercase. `gate` needs the dusty key, `boat` the 30gp ship to
-// Karamja, `mirror` a mirror shield (their gaze drains stats).
-// shortcut: no entry for tasks that need a rope, a quest or other special gear (fire giants, trolls, kalphite, turoth...). slayer.ts swaps those at Turael; add one here when Turael himself hands it out and it gets stuck.
+// Karamja, `gear` something from Turael's shop. `floor: 1` is up the Slayer Tower's stairs.
+// `hive` is under the desert: a rope and a Shantay pass each time.
+// shortcut: no entry for tasks that need a rope, a quest or other special gear (fire giants, trolls, turoth...). slayer.ts swaps those at Turael, who won't swap his own, so all of his are here.
 export const PLACES: Record<string, Place> = {
     // Vannaka
     'hill giants': { npc: /^hill giant$/i, at: { x: 3107, z: 9835 }, dungeon: 'edgeville' },
@@ -29,12 +32,23 @@ export const PLACES: Record<string, Place> = {
     'ogres': { npc: /^ogre$/i, at: { x: 2500, z: 3092 } },
     'pyrefiends': { npc: /^pyrefiend$/i, at: { x: 2758, z: 10004 }, dungeon: 'fremennik' },
     'jellies': { npc: /^jelly$/i, at: { x: 2703, z: 10025 }, dungeon: 'fremennik' },
-    'cockatrice': { npc: /^cockatrice$/i, at: { x: 2791, z: 10036 }, dungeon: 'fremennik', mirror: true },
-    'basilisks': { npc: /^basilisk$/i, at: { x: 2738, z: 10008 }, dungeon: 'fremennik', mirror: true },
+    'cockatrice': { npc: /^cockatrice$/i, at: { x: 2791, z: 10036 }, dungeon: 'fremennik', gear: 'mirror' },
+    'basilisks': { npc: /^basilisk$/i, at: { x: 2738, z: 10008 }, dungeon: 'fremennik', gear: 'mirror' },
+    // Morytania, from any master
+    'crawling hands': { npc: /^crawling hand$/i, at: { x: 3420, z: 3551 }, morytania: true },
+    'banshees': { npc: /^banshee$/i, at: { x: 3439, z: 3541 }, morytania: true, gear: 'earmuffs' },
+    'ghouls': { npc: /^ghoul$/i, at: { x: 3416, z: 3512 }, morytania: true },
+    'bloodveld': { npc: /^bloodveld$/i, at: { x: 3417, z: 3563 }, morytania: true, floor: 1 },
+    'infernal mages': { npc: /^infernal mage$/i, at: { x: 3440, z: 3562 }, morytania: true, floor: 1 },
+    'abyssal demons': { npc: /^abyssal demon$/i, at: { x: 3418, z: 3565 }, morytania: true, floor: 2, gear: 'peg' },
+    'aberrant specters': { npc: /^aberrant specter$/i, at: { x: 3426, z: 3541 }, morytania: true, floor: 1, gear: 'peg' },
+    // The people of Canifis turn when hit.
+    'werewolves': { npc: /^(man|woman|wolfman|wolfwoman)$/i, at: { x: 3494, z: 3484 }, morytania: true },
     // Turael, for swapped tasks
+    'kalphite': { npc: /^kalphite worker$/i, at: { x: 3499, z: 9511 }, bank: 'draynor', hive: true },
     // The bigger groups are south of a jungle strip at 2766,3147 that the path map wrongly shows as open.
     'monkeys': { npc: /^monkey$/i, at: { x: 2877, z: 3154 }, boat: true },
-    'dogs': { npc: /^guard dog$/i, at: { x: 2659, z: 3480 } },
+    'dogs': { npc: /^guard dog$/i, at: { x: 2624, z: 3321 } },   // Ardougne market; the ones in McGrubor's Wood are behind a locked gate
     'goblins': { npc: /^goblin$/i, at: { x: 2954, z: 3500 } },
     'cave crawlers': { npc: /^cave crawler$/i, at: { x: 2787, z: 9996 }, dungeon: 'fremennik' },
     'zombies': { npc: /^zombie$/i, at: { x: 3146, z: 9892 }, dungeon: 'edgeville' },

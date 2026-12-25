@@ -38,8 +38,9 @@ let sdk_z = () => 0;
 
 const SHIELD = /^(dragonfire|anti-dragon) shield$/i;
 const SCALE = /^blue dragon scale$/i;
+const WEAPON = /^(abyssal whip|dragon longsword)$/i;
 const HELM = /^(rune|adamant) full helm$/i;
-const KEEP = /^(dragonfire shield|anti-dragon shield|rune full helm|adamant full helm|dragon longsword|dusty key|lobster|shark|prayer potion\(\d\))$/i;
+const KEEP = /^(dragonfire shield|anti-dragon shield|rune full helm|adamant full helm|abyssal whip|dragon longsword|enchanted gem|dusty key|lobster|shark|prayer potion\(\d\))$/i;
 const LOOT = /^(dragon bones|black dragonhide|dragonhide|.*rune$|rune knife|rune longsword|adamant platebody|adamantite bar|adamant javelin|adamant dart\(p\)|uncut .*|coins)$/i;
 
 const PROGRESS = join(import.meta.dir, 'black_progress.json');
@@ -116,7 +117,7 @@ await runScript(async ({ bot, sdk }) => {
         const worn = (re: RegExp) => h.has(re) || sdk.getEquipment().some(e => re.test(e.name));
         if (!worn(KEY) && sdk.getBankItems().some(i => KEY.test(i.name))) await bot.withdrawItem(KEY, 1).catch(() => {});
         if (!worn(SHIELD)) await bot.withdrawItem(SHIELD, 1).catch(() => {});
-        if (!worn(/^dragon longsword$/i)) await bot.withdrawItem(/^dragon longsword$/i, 1).catch(() => {});
+        if (!worn(WEAPON)) await bot.withdrawItem(WEAPON, 1).catch(() => {});
         if (!worn(HELM) && sdk.getBankItems().some(i => HELM.test(i.name))) await bot.withdrawItem(HELM, 1).catch(() => {});
         for (const food of [/^shark$/i, /^lobster$/i]) {
             const need = FOOD - h.count(FOOD_RE);
@@ -138,7 +139,7 @@ await runScript(async ({ bot, sdk }) => {
     async function gearUp() {
         if (h.has(SHIELD)) await bot.equipItem(SHIELD);
         if (h.has(HELM)) await bot.equipItem(HELM);
-        if (h.has(/^dragon longsword$/i)) await bot.equipItem(/^dragon longsword$/i);
+        if (h.has(WEAPON)) await bot.equipItem(WEAPON);
         const cs = sdk.getState()?.combatStyle;
         const stab = cs?.styles.find(s => /stab|lunge/i.test(s.name));
         if (stab && cs?.currentStyle !== stab.index) await sdk.sendSetCombatStyle(stab.index);
