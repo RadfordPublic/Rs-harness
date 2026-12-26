@@ -4,7 +4,7 @@ import { loadProgress, saveProgress } from '../../bots/shared/progress';
 import { diff, type Event } from './events';
 import { readKills, readQueen } from './kills';
 import { NEWS, QUEEN, races, TEAM, type Photo, type Post } from './news';
-import { fact, fallback, PERSONAS } from './personas';
+import { fact, fallback, FRIENDS, PERSONAS } from './personas';
 import { ABOUT, FOOT, HEAD, leak, TOP } from './public';
 import { objCosts, objIds, objNames, RARE, readBots, SKILLS, type Bot } from './save';
 
@@ -16,7 +16,7 @@ type Episode = { at: string; since: string | null; events: Event[] };
 const state = loadProgress(STATE, { at: null as string | null, bots: {} as Record<string, Bot>, episodes: [] as Episode[] });
 
 // The racers have their own scoreboard, so they aren't cast members.
-const bots = Object.fromEntries(Object.entries(readBots()).filter(([b]) => !b.startsWith('race'))), at = new Date().toISOString();
+const everyone = readBots(Object.keys(FRIENDS)), bots = Object.fromEntries(Object.entries(everyone).filter(([b]) => !b.startsWith('race') && !(b in FRIENDS))), at = new Date().toISOString();
 const publicFile = process.argv[2] === '--public' ? process.argv[3] : undefined;
 if (process.argv.length > 2 && !publicFile) throw new Error('usage: index.ts [--public <index.html>]');
 // Publishing leaves these for you.
@@ -27,6 +27,7 @@ if (events.length) {
     saveProgress(STATE, state);
 }
 
+const title = (b: string) => b[0]!.toUpperCase() + b.slice(1);
 const persona = (b: string) => PERSONAS[b] ?? fallback();
 const names = objNames(), costs = objCosts(), ids = objIds(names);
 // The pictures come from the running game server, and are built into the page.
@@ -76,9 +77,9 @@ const data = {
         monster, by: by.toSorted((a, b) => b.kills - a.kills).map(({ bot, kills, deaths, note }) => ({ bot, kills, deaths, note })),
         loot: await drops(by.reduce((all, { loot }) => { for (const [k, n] of Object.entries(loot)) all[k] = (all[k] ?? 0) + n; return all; }, {} as Record<string, number>)),
     }))),
-    cast: await Promise.all(Object.entries(bots).sort(([a], [b]) => Number(b === 'sam') - Number(a === 'sam')).map(async ([bot, b]) => {
-        const { lines: _, ...p } = persona(bot);
-        return { id: bot, name: bot[0]!.toUpperCase() + bot.slice(1), ...p, photo: photo(bot), xp: b.xp, levels: b.levels, quests: b.quests.length, coins: b.coins, stacks: b.bank?.length ?? 0,
+    cast: await Promise.all([...Object.entries(bots).sort(([a], [b]) => Number(b === 'sam') - Number(a === 'sam')), ...Object.entries(everyone).filter(([b]) => b in FRIENDS)].map(async ([bot, b]) => {
+        const { lines: _, ...p } = FRIENDS[bot] ? { lines: undefined, friend: true, ...FRIENDS[bot] } : persona(bot);
+        return { id: bot, name: title(bot), ...p, photo: photo(bot), xp: b.xp, levels: b.levels, quests: b.quests, coins: b.coins, stacks: b.bank?.length ?? 0,
             bank: await bank(b), inv: await Promise.all(b.inv!.map(([slot, item, n]) => icon(item, n, slot))), worn: await Promise.all(b.worn!.map(([slot, item, n]) => icon(item, n, slot))) };
     })),
 };

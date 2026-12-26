@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { findLongPath } from '../../sdk/pathfinding';
-import { chamberFloor, gap, GEAR, HALL, HIVE_HOLE, HIVE_ROPE, isQueen, killed, LAIR, LANDING, leaveWhy, looterNext, lootRank, meleeSide, PASS_SOUTH, QUEEN_HOLE, SHANTAY, standOff, teamBroken, track, type Beat, type Queen } from './kq';
+import { chamberFloor, eatForRoom, gap, GEAR, HALL, HIVE_HOLE, HIVE_ROPE, isQueen, killed, LAIR, LANDING, leaveWhy, looterNext, lootRank, meleeSide, PASS_SOUTH, QUEEN_HOLE, SHANTAY, standOff, teamBroken, track, type Beat, type Queen } from './kq';
 import type { Pt } from './lib';
 
 // bun test ./bots/shared/kq.test.ts   (from rs-sdk/). The path map takes about 20 s to load.
@@ -58,6 +58,11 @@ test('gear and loot', () => {
     expect(['Dragon med helm', 'Dragonfire shield', 'Nose peg'].some(takes)).toBe(false);
     expect([lootRank('Dragon chainbody', 1, false), lootRank('Rune chainbody', 1, false), lootRank('Wine of zamorak', 20, false)]).toEqual([0, 1, 2]);
     expect([lootRank('Rune arrow', 12, false), lootRank('Rune arrow', 12, true), lootRank('Rune arrow', 100, false), lootRank('Bones', 1, true)]).toEqual([-1, 2, 2, -1]);
+});
+
+test('ordinary loot never costs the food for the next kill', () => {
+    const pearls = lootRank('Oyster pearls', 1, false), chain = lootRank('Dragon chainbody', 1, false);
+    expect([eatForRoom(pearls, 9), eatForRoom(pearls, 8), eatForRoom(chain, 8), eatForRoom(chain, 4)]).toEqual([true, false, true, false]);
 });
 
 test('every leg can be walked', () => {
