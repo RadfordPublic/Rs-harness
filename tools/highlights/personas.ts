@@ -106,6 +106,11 @@ export const PERSONAS: Record<string, Persona> = {
         },
     },
 };
+/** Friends' accounts on the server. They get a player page and the highscores, but never post. */
+export const FRIENDS: Record<string, Pick<Persona, 'rank' | 'about'>> = {
+    fouloyster: { rank: 'Charliebot', about: 'A friend who dropped in for 30 hours. Last seen in Lumbridge on 3 Nov 2026.' },
+};
+
 export const fallback = (): Persona => ({ ...PERSONAS.test1!, rank: 'New here', about: 'New here, first post.', outfit: [] });
 
 /** The plain fact shown under the persona's line. */

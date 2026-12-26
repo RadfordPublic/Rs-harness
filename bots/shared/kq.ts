@@ -129,6 +129,8 @@ export function lootRank(name: string, count: number, ranger: boolean): number {
     if (/^(bones|lobster|shark|rope|vial|iron arrow)$/i.test(name) || ARROWS.test(name) && count < 100 && !ranger) return -1;
     return /^dragon /i.test(name) ? 0 : /^rune (?!arrow)|half|key|battlestaff/i.test(name) ? 1 : 2;
 }
+/** Whether to eat a shark to make room for loot. Ordinary loot never costs the food for the next kill. */
+export const eatForRoom = (rank: number, food: number) => food > (rank < 2 ? 4 : NEXT_KILL_FOOD);
 
 // ---- The trip ----
 
@@ -408,9 +410,14 @@ const main = () => runScript(async ({ bot, sdk }) => {
         const skip = new Set<string>();
         // Only whoever did the most damage sees the drop for its first 100 ticks.
         await sdk.waitForCondition(() => !!best() || dead(), wait).catch(() => {});
-        for (let g = best(), i = 0; g && i < 15 && !dead(); g = best(), i++) {
+        // She is back 40 s after a kill, and the prayers are off in here.
+        for (const until = Date.now() + 20_000; Date.now() < until && !dead();) {
+            const g = best(); if (!g) break;
             await tend();
-            if (h.freeSlots() === 0 && h.has(FOOD)) await bot.eatFood(FOOD);
+            if (h.freeSlots() === 0) {
+                if (!eatForRoom(lootRank(g.name, g.count, ranger), h.count(FOOD))) { skip.add(`${g.id},${g.x},${g.z}`); continue; }
+                await bot.eatFood(FOOD);
+            }
             const r = await bot.pickupItem(g);
             if (!r.success) { skip.add(`${g.id},${g.x},${g.z}`); continue; }
             const { name, count } = g;

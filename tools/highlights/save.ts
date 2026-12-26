@@ -83,11 +83,12 @@ export function decode(b: Buffer) {
     return { stats, vars, items, bank, inv, worn };
 }
 
-export function readBots(): Record<string, Bot> {
+/** The bots with a folder here, and any other accounts asked for by name. */
+export function readBots(others: string[] = []): Record<string, Bot> {
     const db = new Database(`${SERVER}/engine/data/market.sqlite`, { readonly: true });
     const quests = questList(), names = objNames(), kills = readKills(), out: Record<string, Bot> = {};
     for (const { owner, save } of db.query<{ owner: string; save: Uint8Array }, []>('SELECT owner, save FROM accounts').all()) {
-        if (!existsSync(`${ROOT}/rs-sdk/bots/${owner}`)) continue;
+        if (!others.includes(owner) && !existsSync(`${ROOT}/rs-sdk/bots/${owner}`)) continue;
         const s = decode(Buffer.from(save));
         // Anything it ever bid for on the exchange may be bought, so it isn't a find.
         const bought = new Set(db.query<{ item: number }, [string]>("SELECT DISTINCT item FROM offers WHERE side='buy' AND owner=?").all(owner).map(o => o.item));
