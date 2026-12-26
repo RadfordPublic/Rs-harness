@@ -1,9 +1,9 @@
 import { runScript } from '../../sdk/runner';
 import { helpers } from './lib';
 
-// Put the banked rune platebody + platelegs on (bank where the bot stands, or Edgeville). Any bot; after a death or a gift.
+// Put the banked rune platebody + platelegs on, or whatever WEAR names (WEAR='Rune kiteshield,Coif') (bank where the bot stands, or Edgeville). Any bot; after a death or a gift.
 //   bun --env-file=bots/<bot>/bot.env bots/shared/wear_rune.ts
-const WEAR = [/^rune platebody$/i, /^rune platelegs$/i];
+const WEAR = (process.env.WEAR ?? 'Rune platebody,Rune platelegs').split(',').map(n => new RegExp(`^${n.trim()}$`, 'i'));
 
 await runScript(async ({ bot, sdk }) => {
     const h = helpers(bot, sdk);

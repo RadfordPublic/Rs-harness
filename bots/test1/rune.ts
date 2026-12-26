@@ -136,7 +136,7 @@ await runScript(async ({ bot, sdk }) => {
     }
 
     async function smith() {
-        if (stock.made === PRODUCTS.length) return;
+        if (STEP !== 'smith' && stock.made === PRODUCTS.length) return;   // asked for by name: make another
         await bank(VARROCK_BANK, 'varrock west bank', [[BAR, BARS]]);
         await go(ANVIL, 'varrock anvil', 2);
         for (const p of PRODUCTS) {

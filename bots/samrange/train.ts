@@ -6,6 +6,7 @@ import { runScript } from '../../sdk/runner';
 // Goal: Ranged 70 for the black d'hide sam brings back from Taverley.
 //   MINUTES=60 bun --env-file=bots/samrange/bot.env bots/samrange/train.ts
 const MINUTES = Number(process.env.MINUTES ?? 60);
+const UNTIL = Number(process.env.UNTIL ?? 99);   // stop at this Ranged level
 const RESTOCK_AT = Number(process.env.RESTOCK_AT ?? 40);
 
 const CHICKENS = { x: 3233, z: 3295, npc: /^chicken$/i, r: 8 };
@@ -55,7 +56,7 @@ await runScript(async ({ bot, sdk }) => {
     await bot.closeInterface();
     await gear();
     let kills = 0, misses = 0;
-    while (Date.now() < deadline && misses < 40) {
+    while (Date.now() < deadline && misses < 40 && lvl() < UNTIL) {
         if (me().isDead) { console.log(`died near ${me().worldX},${me().worldZ}`); break; }
         if ((arrows() < RESTOCK_AT || !BOWS.some(b => count(b) || worn(b))) && coins() >= 30) { if (!(await restock())) misses++; continue; }
         if (arrows() === 0) { console.log('out of arrows and coins'); break; }

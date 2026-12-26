@@ -7,12 +7,12 @@ import { recordTrip } from '../shared/trip';
 // Priest in Peril: opens Morytania, where the abyssal demons live. Needs 50 rune essence and a bucket in the bank.
 // Each finished step is saved, so it picks up where it stopped. STAGE=n starts from step n.
 //   bun --env-file=bots/sam/bot.env bots/sam/priest_in_peril.ts
-const FILE = `${import.meta.dir}/priest_progress.json`, FOOD = /^shark$/i, WATER = /^bucket of water$/i;
+const DIR = `${import.meta.dir}/../${process.env.BOT_USERNAME}`, FILE = `${DIR}/priest_progress.json`, FOOD = /^shark$/i, WATER = /^bucket of water$/i;
 const BANK = { x: 3253, z: 3420 }, KING = { x: 3222, z: 3474 }, TEMPLE = { x: 3406, z: 3488 };
 const GRAVES = [[3416, 9890], [3423, 9895], [3428, 9890], [3423, 9884], [3427, 9894], [3427, 9885], [3418, 9894]] as const;
 
 await runScript(async ({ bot, sdk }) => {
-    const h = helpers(bot, sdk), { gate } = morytania(bot, sdk), rec = recordTrip(sdk, `${import.meta.dir}/trips_progress.json`, FOOD);
+    const h = helpers(bot, sdk), { gate } = morytania(bot, sdk), rec = recordTrip(sdk, `${DIR}/trips_progress.json`, FOOD);
     rec.title('Priest in Peril');
     const me = () => sdk.getState()!.player!, saved = loadProgress(FILE, { stage: 0 });
     if (process.env.STAGE) saved.stage = Number(process.env.STAGE);

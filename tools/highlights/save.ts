@@ -1,5 +1,6 @@
 import { Database } from 'bun:sqlite';
 import { existsSync, readFileSync } from 'fs';
+import { readKills } from './kills';
 
 // Reads what each bot has really achieved out of the server's own saves (read-only). Nothing here is self-reported by scripts
 // except the kill counters, which come from the bots' progress files.
@@ -9,15 +10,8 @@ export const SKILLS = ['Attack', 'Defence', 'Strength', 'Hitpoints', 'Ranged', '
     'Firemaking', 'Crafting', 'Smithing', 'Mining', 'Herblore', 'Agility', 'Thieving', 'Slayer', '', 'Runecraft'];
 export const RARE = /^(abyssal whip|granite (maul|legs)|shield (left|right) half|dragon (med helm|chainbody|platelegs|plateskirt|spear)|half of a key|crystal key|clue scroll|casket|.*(party|h'ween) .*|santa hat|gilded .*|.* \([gt]\)|ranger boots|robin hood hat|dragonstone|mystic .*)$/i;
 
-export type Bot = { xp: Record<string, number>; levels: Record<string, number>; quests: string[]; rares: Record<string, number>; coins: number; counts: Record<string, number>; bank?: [item: number, count: number][] };
-
-// Kill and catch counters worth showing: [bot, label, progress file, key]
-const COUNTERS: [string, string, string, string][] = [
-    ['sam', 'King Black Dragons', 'sam/kbd_progress.json', 'kills'],
-    ['sam', 'black dragons', 'sam/black_progress.json', 'kills'],
-    ['samherb', 'green dragons', 'samherb/dragon_progress.json', 'kills'],
-    ['test1', 'chaos druids', 'test1/herb/herb_progress.json', 'kills'],
-];
+export type Bot = { xp: Record<string, number>; levels: Record<string, number>; quests: string[]; rares: Record<string, number>; coins: number; counts: Record<string, number>; bank?: [item: number, count: number][]; inv?: Slot[]; worn?: Slot[] };
+export type Slot = [slot: number, item: number, count: number];
 
 const varpIds = () => new Map([...readFileSync(`${SERVER}/content/pack/varp.pack`, 'utf8').matchAll(/^(\d+)=(.+?)\r?$/gm)].map(m => [m[2]!, Number(m[1])]));
 
@@ -39,6 +33,13 @@ export function objCosts() {
     return new Map([...readFileSync(`${SERVER}/content/pack/obj.pack`, 'utf8').matchAll(/^(\d+)=(.+?)\r?$/gm)].map(m => [Number(m[1]), costs.get(m[2]!) ?? 1]));
 }
 
+/** An item's id by its config name (dragonhide_black) or the name in the game (the lowest id wins, so never a bank note). */
+export function objIds(names: Map<number, string>) {
+    const ids = new Map([...names].toReversed().map(([id, name]) => [name, id]));
+    for (const m of readFileSync(`${SERVER}/content/pack/obj.pack`, 'utf8').matchAll(/^(\d+)=(.+?)\r?$/gm)) if (!ids.has(m[2]!)) ids.set(m[2]!, Number(m[1]));
+    return ids;
+}
+
 export function objNames() {
     const names = new Map<string, string>();
     for (const f of new Bun.Glob('**/*.obj').scanSync(SCRIPTS))
@@ -53,7 +54,7 @@ export function level(xp: number) {
     return l;
 }
 
-const BANK = 95;   // content/pack/inv.pack
+const INV = 93, WORN = 94, BANK = 95;   // content/pack/inv.pack
 
 // Layout: rs-sdk/server/engine/src/engine/entity/PlayerLoading.ts. Bails out on a version it wasn't written for.
 export function decode(b: Buffer) {
@@ -66,38 +67,36 @@ export function decode(b: Buffer) {
     const stats = Array.from({ length: 21 }, () => { const xp = g4(); g1(); return xp; });
     const vars = new Map<number, number>();
     for (let n = g2(); n > 0; n--) { const id = g2(); vars.set(id, varint()); }
-    const items = new Map<number, number>(), bank: [number, number][] = [];
+    const items = new Map<number, number>(), bank: [number, number][] = [], inv: Slot[] = [], worn: Slot[] = [];
     for (let n = g1(); n > 0; n--) {
-        const inv = g2();
-        for (let slots = g2(); slots > 0; slots--) {
+        const type = g2();
+        for (let slots = g2(), slot = 0; slot < slots; slot++) {
             const id = g2() - 1;
             if (id === -1) continue;
             let count = g1(); if (count === 255) count = g4();
             items.set(id, (items.get(id) ?? 0) + count);
-            if (inv === BANK) bank.push([id, count]);
+            if (type === BANK) bank.push([id, count]);
+            else if (type === INV) inv.push([slot, id, count]);
+            else if (type === WORN) worn.push([slot, id, count]);
         }
     }
-    return { stats, vars, items, bank };
+    return { stats, vars, items, bank, inv, worn };
 }
 
 export function readBots(): Record<string, Bot> {
     const db = new Database(`${SERVER}/engine/data/market.sqlite`, { readonly: true });
-    const quests = questList(), names = objNames(), out: Record<string, Bot> = {};
+    const quests = questList(), names = objNames(), kills = readKills(), out: Record<string, Bot> = {};
     for (const { owner, save } of db.query<{ owner: string; save: Uint8Array }, []>('SELECT owner, save FROM accounts').all()) {
         if (!existsSync(`${ROOT}/rs-sdk/bots/${owner}`)) continue;
         const s = decode(Buffer.from(save));
         // Anything it ever bid for on the exchange may be bought, so it isn't a find.
         const bought = new Set(db.query<{ item: number }, [string]>("SELECT DISTINCT item FROM offers WHERE side='buy' AND owner=?").all(owner).map(o => o.item));
-        const bot: Bot = { xp: {}, levels: {}, quests: quests.filter(q => (s.vars.get(q.varp) ?? 0) >= q.done).map(q => q.name), rares: {}, coins: 0, counts: {}, bank: s.bank };
+        const bot: Bot = { xp: {}, levels: {}, quests: quests.filter(q => (s.vars.get(q.varp) ?? 0) >= q.done).map(q => q.name), rares: {}, coins: 0, counts: Object.fromEntries(kills.filter(k => k.bot === owner).map(k => [k.monster, k.kills])), bank: s.bank, inv: s.inv, worn: s.worn };
         SKILLS.forEach((n, i) => { if (n) { bot.xp[n] = Math.floor(s.stats[i]! / 10); bot.levels[n] = level(s.stats[i]!); } });
         for (const [id, n] of s.items) {
             const name = names.get(id) ?? '';
             if (name === 'Coins') bot.coins += n;
             else if (RARE.test(name) && !bought.has(id)) bot.rares[name] = (bot.rares[name] ?? 0) + n;
-        }
-        for (const [who, label, file, key] of COUNTERS) {
-            if (who !== owner) continue;
-            try { bot.counts[label] = JSON.parse(readFileSync(`${ROOT}/rs-sdk/bots/${file}`, 'utf8'))[key] ?? 0; } catch { /* no counter yet */ }
         }
         out[owner] = bot;
     }

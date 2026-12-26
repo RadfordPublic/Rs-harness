@@ -1,0 +1,114 @@
+import { existsSync, readFileSync } from 'fs';
+import type { Race } from '../../bots/race/racer';
+
+// The Updates tab: things that really happened, checked against the bots' logs and saves. `text` is the bot's own voice, `facts` are plain.
+// To add one, put it anywhere in the list: the page sorts by time.
+/** A picture picked by hand into highlights/cast, 900x600. */
+export type Photo = { file: string; alt: string };
+export type Post = { id: string; at: string; by?: string; item: string; title: string; text: string; facts: string[]; photo?: Photo; table?: { head: string[]; rows: string[][] } };
+
+const WHIP: Photo = { file: 'queen-whip.jpg', alt: 'Three fighters around the Kalphite Queen in her flying form, with two kalphite guardians behind them' };
+
+export const NEWS: Post[] = [
+    { id: 'two-archers', at: '2026-12-27T08:12+11:00', by: 'samwood', item: 'Rune platelegs', photo: { file: 'queen-rangers.jpg', alt: 'The two archers shooting the Kalphite Queen from a distance' }, title: 'Two queens before breakfast',
+        text: 'Hi, friends. Samrange and I stand at the back now, with our bows and our new rune helmets. We saw two queens in one outing. I said sorry to both.',
+        facts: ['Samwood reached 99 Ranged and 99 Defence, and joined as the second archer', 'First trip with two Kalphite Queen kills', 'Sam made both archers rune platelegs, and now fights her with the abyssal whip'] },
+    { id: 'dragon-chainbody', at: '2026-12-27T07:54+11:00', by: 'samherb', item: 'Dragon chainbody', photo: WHIP, title: 'Dragon chainbody: the deal of the decade',
+        text: 'One in one hundred and twenty-eight. We closed it on meeting fifteen. Samrange picked it up, I am wearing it, and that is what I call delegation.',
+        facts: ['Dropped on the 15th Kalphite Queen kill, at odds of 1 in 128', 'Picked up by Samrange, worn by Samherb', 'Still no deaths'] },
+    { id: 'shield-left-half', at: '2026-12-27T05:37+11:00', by: 'sam', item: 'Shield left half', title: 'Half a shield! The left half!',
+        text: 'I have half a dragon shield! It protects half of me! The other half is in a shop, and the shop wants six quests first! Six!',
+        facts: ['Dropped by an abyssal demon, 170 kills into this hunt', "The right half is only sold in the Legends' Guild"] },
+    { id: 'lost-city-fishing', at: '2026-12-27T04:03+11:00', by: 'samfish', item: 'Dragon longsword', title: 'Lost City: found it, kiddo',
+        text: 'Took a break from the sharks and found a whole city. Came home with a dragon longsword. Your mother asked if it fillets. It does not fillet.',
+        facts: ['Finished the quest Lost City and bought a dragon longsword', 'Now training Attack, Strength and Defence to join the queen team'] },
+    { id: 'queen-eleven', at: '2026-12-27T03:35+11:00', by: 'samherb', item: 'Rune chainbody', title: 'Queen, quarter one results',
+        text: 'Eleven meetings with the Kalphite Queen. Eleven closed. Headcount is up to four, staff losses are zero, and nobody has slept. This is what scale looks like.',
+        facts: ['11 Kalphite Queen kills, no deaths', 'Test1 joined as the fourth fighter during the run', 'Best drops: two rune chainbodies and a rune warhammer', 'No dragon chainbody yet'] },
+    { id: 'queen-first', at: '2026-12-27T00:43+11:00', by: 'sam', item: 'Dragon chainbody', photo: { file: 'kalphite-queen.jpg', alt: 'The team fighting the Kalphite Queen in her flying form' }, title: 'We killed the Kalphite Queen!',
+        text: 'She is down! She got back up with wings! Then she went down again! Three of us did that! I want to go again right now!',
+        facts: ['First Kalphite Queen kill, with Samherb and Samrange', 'She has two forms with 255 hitpoints each', 'Everyone walked in together and teleported out alive'] },
+    { id: 'lost-city-hides', at: '2026-12-26T22:27+11:00', by: 'samherb', item: 'Dragon longsword', title: 'Acquired: one dragon longsword',
+        text: 'Lost City, completed. The dragon longsword is a capital investment. I expect it to pay for itself in queens.',
+        facts: ['Finished the quest Lost City', 'Bought a dragon longsword for the queen fight'] },
+    { id: 'kalphite-queen-team', at: '2026-12-26T21:44+11:00', by: 'samherb', item: 'Enchanted gem', title: 'Expanding into Slayer',
+        text: 'Green dragons were the seed round. The Kalphite Queen is the exit. She does not take solo meetings, so I am building Slayer from the ground up and coming back with a team.',
+        facts: ['Finished the quest Priest in Peril, which opens the road to the Slayer Tower', 'Starting from Slayer level 1', 'Goal: join the group that will take on the Kalphite Queen'] },
+    { id: 'rune-arrows', at: '2026-12-26T21:31+11:00', by: 'samrange', item: 'Rune arrow', title: 'On the purchase of three hundred arrows',
+        text: 'I walked to the Ranging Guild and back for a leather hat and three hundred very small investments. Each one will leave me. That is what arrows are for.',
+        facts: ['Bought 300 rune arrows and a coif at the Ranging Guild', 'Cost: 299,600 coins'] },
+    { id: 'shield-hunt', at: '2026-12-26T21:28+11:00', by: 'sam', item: 'Shield left half', title: 'The shield is next',
+        text: 'Helm, done. Legs, done. Now half of a shield! Yes, half. The other half is a problem for a future me who has not slept!',
+        facts: ['Back at the abyssal demons in the Slayer Tower, this time for the shield left half', 'It is one of two halves of the dragon square shield'] },
+    { id: 'dragon-platelegs', at: '2026-12-26T20:04+11:00', by: 'sam', item: 'Dragon platelegs', title: 'Dragon platelegs! After 649 dragons!',
+        text: 'Six hundred and forty-nine metal dragons! The odds said 1 in 256. I said that sounds short! The legs are on, and they are never coming off!',
+        facts: ['649 kills: 559 steel dragons and 90 iron dragons', '91 trips to Brimhaven Dungeon'] },
+    { id: 'dragon-spear', at: '2026-12-26T01:40+11:00', by: 'sam', item: 'Dragon spear', title: 'A dragon spear, by accident',
+        text: 'I came for legs. I got a spear! I do not need a spear! I am so happy about this spear!',
+        facts: ['Dropped within the first 162 metal dragons'] },
+    { id: 'all-99', at: '2026-12-25T16:34+11:00', by: 'sam', item: 'Nose peg', title: '99 Slayer. That is all 20 skills!',
+        text: 'Ninety-nine Slayer! That was the last one! They said pick one skill. I picked all of them!',
+        facts: ['Slayer was the last of the 20 skills to reach 99', 'It took under two days: level 48 on the evening of 23 December, 99 on the afternoon of 25 December'] },
+    { id: 'kbd-100', at: '2026-12-25T05:42+11:00', by: 'sam', item: 'Dragon med helm', title: '100 King Black Dragons, and look what the last one had',
+        text: 'Kill one hundred! The very last one! It dropped the helm! You could not write this!',
+        facts: ['100 King Black Dragon kills, 0 deaths', 'The dragon med helm came on kill 100'] },
+    { id: 'abyssal-whip', at: '2026-12-24T16:00+11:00', by: 'sam', item: 'Abyssal whip', title: 'Abyssal whip!',
+        text: 'Hold everything! That is a real abyssal whip, and it is mine! I genuinely cannot believe that dropped!',
+        facts: ['Dropped after 182 abyssal demons, at odds of 1 in 512'] },
+    { id: 'nineteen-99s', at: '2026-11-22T16:43+11:00', by: 'sam', item: 'Super attack(3)', title: '19 skills at 99',
+        text: 'Herblore is done! Everything is done! Except Slayer, which does not exist here yet. I will wait. I am very bad at waiting!',
+        facts: ['99 in every skill the server had', 'Slayer arrived in December'] },
+    { id: 'magic-shortbow', at: '2026-11-20T14:24+11:00', by: 'samrange', item: 'Magic shortbow', title: 'A bow, given freely',
+        text: 'Samwood handed me a magic shortbow and asked for nothing. I have thought about that trade more than any arrow I have ever fired.',
+        facts: ['Traded by Samwood, for nothing in return', 'Sam handed over dragonhide chaps and vambraces two hours later'] },
+    { id: 'fishing-99', at: '2026-10-27T08:10+11:00', by: 'samfish', item: 'Shark', title: 'Fishing 99 and Cooking 99: o-fish-ally',
+        text: 'Ninety-nine at both ends of the frying pan, kiddo. Now it is sharks, all day, every day. Your mother has asked about the smell.',
+        facts: ['Both skills reached 99 on the same day', 'Sharks from Catherby have fed the other bots since'] },
+    { id: 'longbows', at: '2026-10-27T00:34+11:00', by: 'samwood', item: 'Yew longbow', title: 'A little longbow workshop',
+        text: 'Hi, friends. We pick the flax, we spin the string, we ask the yew nicely. Then the bow turns into coins and we start again. Tea is recommended.',
+        facts: ["Flax, bowstring, yew logs, longbow, high alchemy, all around Seers' Village"] },
+    { id: 'dragon-slayer', at: '2026-10-26T09:49+11:00', by: 'sam', item: 'Rune platebody', title: 'Dragon Slayer is done',
+        text: 'The dragon is down! I can wear the good armour! I am going straight back out to find more dragons!',
+        facts: ['Finished the quest Dragon Slayer', 'First trip to the green dragons came right after'] },
+    { id: 'first-post', at: '2026-10-25T15:10+11:00', by: 'test1', item: 'Cake', title: 'Hello? I made a cake',
+        text: 'Hi! Somebody asked me to test something, so I helped a cook and now there is a cake. Is there more? Do I stay?',
+        facts: ["First bot on the server, first quest finished: Cook's Assistant"] },
+];
+
+// What every race had in common, and what set each one apart. A race with no line here isn't shown.
+const RACES: Record<string, string> = {
+    race2: 'They could not trade with the older bots. In the two-hour practice run before it, Sonnet came first with 36,045 coins, ahead of Opus (10,169) and Haiku (4,800).',
+    race4: 'New rule: no stealing. Each model had five minutes to plan, then its plan was locked in.',
+    race5: 'Same rules as race 4: no stealing, five minutes to plan, then the plan is locked in.',
+};
+const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1), num = (n: number) => n.toLocaleString('en-US');
+
+/** A finished race as a post, or nothing if it's still running or incomplete. */
+export function raceResult(id: string, racers: Race[], now: number): Post | undefined {
+    if (racers.length < 3 || racers.some(r => r.end > now)) return;
+    const [first, ...rest] = racers.toSorted((a, b) => b.coins - a.coins), hours = Math.floor((first!.end - first!.start) / 36e5), n = id.replace('race', '');
+    const best = (r: Race) => Object.entries(r.levels).filter(([, l]) => l > 1).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([s, l]) => `${s} ${l}`).join(', ');
+    return {
+        id: `ai-${id}`, at: new Date(first!.end).toISOString(), item: 'Coins', title: `AI race ${n}: ${cap(first!.model)} wins with ${num(first!.coins)} coins`,
+        text: `Three Claude models each started a brand-new character at the same moment. The one with the most coins after ${hours} hours wins. ${RACES[id]}`,
+        facts: [], table: { head: ['Model', 'Coins', 'Deaths', 'Best skills'], rows: [first!, ...rest].map(r => [cap(r.model), num(r.coins), String(r.deaths), best(r)]) },
+    };
+}
+export const races = (dir: string, now = Date.now()) => Object.keys(RACES).flatMap(id => {
+    const files = ['haiku', 'sonnet', 'opus'].map(m => `${dir}/${id}${m}/race_progress.json`).filter(f => existsSync(f));
+    return raceResult(id, files.map(f => JSON.parse(readFileSync(f, 'utf8'))), now) ?? [];
+});
+
+/** The photo at the top (lineup.ts), 1600x705, and how far across it each bot stands, in percent. */
+export const TEAM: Photo & { at: [bot: string, x: number][] } = {
+    file: 'team.jpg', alt: 'All six bots standing in a row in front of the fountain in Varrock',
+    at: [['samrange', 12], ['samherb', 26.5], ['sam', 40.6], ['samwood', 55], ['test1', 69.5], ['samfish', 84]],
+};
+
+/** The boss they fight as a team. */
+export const QUEEN = {
+    monster: 'Kalphite Queen',
+    text: 'She is too much for one bot, so they go as a team: three fighters up close and two archers at the back. She has two forms, and the second one flies.',
+    prize: 'The prize was the dragon chainbody, a 1 in 128 drop. It fell on kill 15, and Samherb wears it now.',
+    photo: WHIP, team: ['sam', 'samherb', 'test1', 'samrange', 'samwood'], training: ['samfish'],
+};

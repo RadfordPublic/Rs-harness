@@ -12,7 +12,8 @@ import { loadProgress, saveProgress } from '../../shared/progress';
 const MAX_MINUTES = Number(process.env.MAX_MINUTES ?? 30);
 const FOOD_N = Number(process.env.FOOD_N ?? 8);
 const STEP = process.env.STEP ?? 'loop';
-const PROGRESS = join(import.meta.dir, 'herb_progress.json');
+const BOT = process.env.BOT_USERNAME!;
+const PROGRESS = BOT === 'test1' ? join(import.meta.dir, 'herb_progress.json') : join(import.meta.dir, '../..', BOT, 'herb_progress.json');
 
 const BANK = { x: 3094, z: 3491 };           // Edgeville
 const TRAPDOOR = { x: 3097, z: 3468 };
@@ -20,7 +21,8 @@ const LADDER_BOTTOM = { x: 3096, z: 9867 };
 const DRUIDS = { x: 3109, z: 9936 };
 const SKILLS = ['Attack', 'Strength', 'Defence'] as const;
 const LOOT = /^(herb|vial of water|snape grass|limpwurt root|law rune|nature rune|coins|uncut .*|eye of newt|.*talisman)$/i;
-const FOOD = /^(shrimps|anchovies|cooked meat|cooked chicken|trout|salmon|lobster|bread|tuna)$/i;
+// test1's sharks are for the Kalphite Queen.
+const FOOD = BOT === 'test1' ? /^(shrimps|anchovies|cooked meat|cooked chicken|trout|salmon|lobster|bread|tuna)$/i : /^(shark|swordfish|shrimps|anchovies|cooked meat|cooked chicken|trout|salmon|lobster|bread|tuna)$/i;
 const inDruids = (x: number, z: number) => x >= 3095 && x <= 3125 && z >= 9915 && z <= 9955;
 
 type Progress = { kills: number; looted: Record<string, number>; banked: Record<string, number>; trips: number };

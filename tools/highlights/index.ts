@@ -1,13 +1,14 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname } from 'path';
 import { loadProgress, saveProgress } from '../../bots/shared/progress';
-import type { Race } from '../../bots/race/racer';
 import { diff, type Event } from './events';
+import { readKills, readQueen } from './kills';
+import { NEWS, QUEEN, races, TEAM, type Photo, type Post } from './news';
 import { fact, fallback, PERSONAS } from './personas';
-import { ABOUT, FOOT, HEAD, TOP } from './public';
-import { objCosts, objNames, readBots, SKILLS, type Bot } from './save';
+import { ABOUT, FOOT, HEAD, leak, TOP } from './public';
+import { objCosts, objIds, objNames, RARE, readBots, SKILLS, type Bot } from './save';
 
-// Builds highlights/reel.html: the race between the models, each bot's photo, skills and bank, and what they
+// Builds highlights/reel.html, the bots' forum: updates, highscores, boss kills and a profile for each bot, plus what they
 // achieved since you last looked. Run by highlights.ps1 / .sh.
 const DIR = `${import.meta.dir}/../../highlights`, STATE = `${DIR}/state.json`, BOTS = `${import.meta.dir}/../../rs-sdk/bots`;
 mkdirSync(DIR, { recursive: true });
@@ -18,18 +19,16 @@ const state = loadProgress(STATE, { at: null as string | null, bots: {} as Recor
 const bots = Object.fromEntries(Object.entries(readBots()).filter(([b]) => !b.startsWith('race'))), at = new Date().toISOString();
 const publicFile = process.argv[2] === '--public' ? process.argv[3] : undefined;
 if (process.argv.length > 2 && !publicFile) throw new Error('usage: index.ts [--public <index.html>]');
-// Publishing doesn't use up your next episode.
-const events = publicFile ? diff({}, bots).filter(e => e.kind === 'career' || e.what === 'Abyssal whip') : diff(state.bots, bots);
-if (!publicFile && events.length) {
+// Publishing leaves these for you.
+const events = publicFile ? [] : diff(state.bots, bots);
+if (events.length) {
     state.episodes = [{ at, since: state.at, events }, ...state.episodes].slice(0, 50);
-    state.at = at; state.bots = Object.fromEntries(Object.entries(bots).map(([b, { bank: _, ...rest }]) => [b, rest]));
+    state.at = at; state.bots = Object.fromEntries(Object.entries(bots).map(([b, { bank: _, inv: _i, worn: _w, ...rest }]) => [b, rest]));
     saveProgress(STATE, state);
 }
 
-const persona = (b: string) => PERSONAS[b] ?? fallback(b);
-// On the website a bot goes by its channel: its name is also its login.
-const id = (b: string) => (publicFile ? persona(b).channel : b);
-const names = objNames(), costs = objCosts();
+const persona = (b: string) => PERSONAS[b] ?? fallback();
+const names = objNames(), costs = objCosts(), ids = objIds(names);
 // The pictures come from the running game server, and are built into the page.
 const picture = async (path: string) => {
     const r = await fetch(`http://localhost:8888${path}`).catch(() => null);
@@ -38,36 +37,60 @@ const picture = async (path: string) => {
 };
 const skills = Object.fromEntries(await Promise.all(SKILLS.filter(Boolean).map(async s => [s, await picture(`/img/skill/${s.toLowerCase()}.png`)])));
 const icons: Record<string, string> = {};
+type Icon = { k: string; name: string; count: number; slot?: number };
+async function icon(item: number, count = 1, slot?: number): Promise<Icon> {
+    const k = count > 1 ? `${item}-${count}` : `${item}`;
+    icons[k] ??= await picture(`/sprite/item/${k}.png`);
+    return { k, name: names.get(item) || names.get(item - 1) || '', count, slot };   // a bank note has no name: it follows its item
+}
+const idOf = (item: string) => { const i = ids.get(item); if (i === undefined) throw new Error(`no item called ${item}`); return i; };
 /** The 40 stacks worth most. */
-async function bank(b: Bot) {
-    const top = (b.bank ?? []).toSorted((x, y) => y[1] * costs.get(y[0])! - x[1] * costs.get(x[0])!).slice(0, 40);
-    return Promise.all(top.map(async ([item, count]) => { const k = count > 1 ? `${item}-${count}` : `${item}`; icons[k] ??= await picture(`/sprite/item/${k}.png`); return { k, name: names.get(item) ?? '', count }; }));
-}
-// Photos are picked by hand from tools/highlights/shots.ts into highlights/cast/<bot>.jpg.
+const bank = (b: Bot) => Promise.all((b.bank ?? []).toSorted((x, y) => y[1] * costs.get(y[0])! - x[1] * costs.get(x[0])!).slice(0, 40).map(([item, count]) => icon(item, count)));
+/** The best drops: the rare ones, then the six worth most apiece. */
+const drops = (loot: Record<string, number>) => Promise.all(Object.entries(loot).map(([name, n]) => [idOf(name), n, (RARE.test(name) ? 1e9 : 0) + costs.get(idOf(name))!] as const)
+    .sort((a, b) => b[2] - a[2]).slice(0, 6).map(([item, n]) => icon(item, n)));
+// Picked by hand into highlights/cast: <bot>-hello.jpg is the portrait from pose.ts, <bot>.jpg an older picture from the job (shots.ts).
 function photo(b: string) {
-    const from = `${DIR}/cast/${b}.jpg`;
-    if (!existsSync(from)) return;
-    if (!publicFile) return `cast/${b}.jpg`;
-    const file = `${id(b).toLowerCase().replace(/\W+/g, '-')}.jpg`;
-    writeFileSync(`${dirname(publicFile)}/${file}`, readFileSync(from));
-    return file;
+    const kind = ['-hello', ''].find(k => existsSync(`${DIR}/cast/${b}${k}.jpg`));
+    if (kind === undefined) return;
+    const from = `cast/${b}${kind}.jpg`;
+    if (!publicFile) return { src: from, hello: !!kind };
+    const file = `${b}${kind}.jpg`;
+    writeFileSync(`${dirname(publicFile)}/${file}`, readFileSync(`${DIR}/${from}`));
+    return { src: file, hello: !!kind };
 }
-const race = ['haiku', 'sonnet', 'opus'].map(m => loadProgress<Partial<Race>>(`${BOTS}/race2${m}/race_progress.json`, {})).filter((r): r is Race => !!r.start)
-    .map(r => ({ model: r.model, start: r.start, end: r.end, coins: r.coins, deaths: r.deaths, levels: r.levels, wealth: r.wealth, turns: r.turns.map(({ at, coins, job, reason, result }) => ({ at, coins, job, reason, result })) }))
-    .sort((a, b) => b.coins - a.coins);
-const moments = publicFile ? events : state.episodes[0]?.events ?? [];
+const day = (at: string) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Australia/Melbourne' });
+const fresh = (state.episodes[0]?.events ?? []).map((e, i): Post => { const [title, text] = persona(e.bot).lines[e.kind](e); return { id: `new-${i}`, at: state.episodes[0]!.at, by: e.bot, item: ids.has(e.what) ? e.what : 'Coins', title, text, facts: [fact(e)] }; });
+const posts = [...(publicFile ? [] : fresh), ...NEWS, ...races(BOTS)].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+const queen = readQueen();
+function scene({ file, alt }: Photo) {
+    if (publicFile) writeFileSync(`${dirname(publicFile)}/${file}`, readFileSync(`${DIR}/cast/${file}`));
+    return { src: publicFile ? file : `cast/${file}`, alt };
+}
+const kills = Map.groupBy(readKills(), k => k.monster);
 const data = {
-    pub: !!publicFile, live: publicFile ? undefined : 'http://localhost:3000/?follow=', checked: at, since: publicFile ? undefined : state.episodes[0]?.since,
-    race,
-    moments: moments.map(e => ({ bot: id(e.bot), title: persona(e.bot).lines[e.kind](e)[0], says: persona(e.bot).lines[e.kind](e)[1], fact: fact(e) })),
-    skills, icons,
+    live: publicFile ? undefined : 'http://localhost:3000/?follow=', checked: day(at), skills, icons, team: { ...scene(TEAM), at: TEAM.at },
+    posts: await Promise.all(posts.map(async p => ({ ...p, at: day(p.at), photo: p.photo && scene(p.photo), item: (await icon(idOf(p.item))).k }))),
+    queen: { ...QUEEN, kills: queen.kills, deaths: queen.deaths, photo: scene(QUEEN.photo), loot: await drops(queen.loot) },
+    kills: await Promise.all([...kills].map(async ([monster, by]) => ({
+        monster, by: by.toSorted((a, b) => b.kills - a.kills).map(({ bot, kills, deaths, note }) => ({ bot, kills, deaths, note })),
+        loot: await drops(by.reduce((all, { loot }) => { for (const [k, n] of Object.entries(loot)) all[k] = (all[k] ?? 0) + n; return all; }, {} as Record<string, number>)),
+    }))),
     cast: await Promise.all(Object.entries(bots).sort(([a], [b]) => Number(b === 'sam') - Number(a === 'sam')).map(async ([bot, b]) => {
         const { lines: _, ...p } = persona(bot);
-        return { bot: id(bot), ...p, photo: photo(bot), levels: b.levels, bank: await bank(b), stacks: b.bank?.length ?? 0, quests: b.quests.length, coins: b.coins, counts: b.counts };
+        return { id: bot, name: bot[0]!.toUpperCase() + bot.slice(1), ...p, photo: photo(bot), xp: b.xp, levels: b.levels, quests: b.quests.length, coins: b.coins, stacks: b.bank?.length ?? 0,
+            bank: await bank(b), inv: await Promise.all(b.inv!.map(([slot, item, n]) => icon(item, n, slot))), worn: await Promise.all(b.worn!.map(([slot, item, n]) => icon(item, n, slot))) };
     })),
 };
 let page = readFileSync(`${import.meta.dir}/page.html`, 'utf8');
 if (publicFile) page = page.replace(/<!--HEAD-->.*<!--\/HEAD-->/s, () => HEAD).replace('<!--TOP-->', () => TOP).replace('<!--ABOUT-->', () => ABOUT).replace('<!--FOOT-->', () => FOOT);
-writeFileSync(publicFile ?? `${DIR}/reel.html`, page.replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c')));
+page = page.replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c'));
+const bad = publicFile && leak(page.replace(/data:image\/png;base64,[^"]*/g, ''));
+if (bad) throw new Error(`not published: the page says "${bad}"`);
+writeFileSync(publicFile ?? `${DIR}/reel.html`, page);
 console.log(publicFile ? `Wrote ${publicFile}` : events.length ? `${events.length} new achievements since last time` : 'No new achievements since last time.');
-for (const m of data.moments) console.log(`  ${m.bot}: ${m.fact}`);
+for (const p of publicFile ? [] : fresh) console.log(`  ${p.by}: ${p.facts[0]}`);
+for (const [b, { outfit }] of Object.entries(PERSONAS)) {
+    const missing = outfit.filter(o => bots[b] && ![...bots[b].bank!.map(x => x[0]), ...bots[b].inv!.map(x => x[1]), ...bots[b].worn!.map(x => x[1])].some(i => names.get(i) === o));
+    if (missing.length) console.log(`  ${b} no longer has ${missing.join(', ')}: update its outfit in personas.ts`);
+}

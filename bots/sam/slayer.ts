@@ -6,22 +6,25 @@ import { DOCKS, sail } from '../shared/ship';
 import { BANKS, DUNGEONS, GEAR, parseTask, PLACES, type Place } from '../shared/slayer_tasks';
 
 // One Slayer task from start to finish: read the enchanted gem, get a task from Vannaka if there is none (Turael swaps
-// one we can't do), then bank and hunt until it's done. slayer_loop.sh repeats it to 99. LEVEL=85 hunts the whip from there instead.
-//   bun --env-file=bots/sam/bot.env bots/sam/slayer.ts        STEP=task only shows or fetches the task
+// one we can't do), then bank and hunt until it's done. slayer_loop.sh repeats it to 99. LEVEL=85 hunts the whip from there instead;
+// GOAL=shield keeps hunting the same demons until the shield left half drops (1 in about 17,500), banking whips on the way.
+// Any bot can run it: progress goes in its own folder.
+//   bun --env-file=bots/sam/bot.env bots/sam/slayer.ts        STEP=task only shows or fetches the task, STEP=home only walks out to the surface
 const STEP = process.env.STEP ?? 'run';
-const LEVEL = Number(process.env.LEVEL ?? 99);   // 85: abyssal demons
+const SHIELD_HUNT = process.env.GOAL === 'shield';
+const LEVEL = Number(process.env.LEVEL ?? (SHIELD_HUNT ? 85 : 99));   // 85: abyssal demons
 let FOOD = Number(process.env.FOOD ?? 18);
 const EAT_AT = 55, LEAVE_FOOD = 5;
 
 const VANNAKA: Pt = { x: 3147, z: 9914 }, TURAEL: Pt = { x: 2931, z: 3536 }, NED: Pt = { x: 3099, z: 3258 };
 const ROPE = /^rope$/i, PASS = /^shantay pass$/i;
-const FOOD_RE = /^shark$/i, GEM = /^enchanted gem$/i, KEY = /^dusty key$/i, WHIP = /^abyssal whip$/i, COINS = /^coins$/i;
+const FOOD_RE = /^shark$/i, GEM = /^enchanted gem$/i, KEY = /^dusty key$/i, PRIZE = SHIELD_HUNT ? /^shield left half$/i : /^abyssal whip$/i, COINS = /^coins$/i;
 const SHIELD = /^(dragonfire|anti-dragon) shield$/i, HELM = /^(rune full|dragon med) helm$/i, AMULET = /^amulet of strength$/i, POT = /^prayer potion\([1-4]\)$/i, BOOSTS = [/^super attack\(\d\)$/i, /^super strength\(\d\)$/i];
 const LOOT = /^(clue scroll|half of a key|shield left half|dragon (?!bones).*|dragonstone|abyssal whip|granite .*|mystic .*|rune (?!essence).*|(nature|law|death|blood|chaos) rune|runite bar|adamantite bar|uncut .*|dragon ?hide|dragon bones)$/i;
 
 await runScript(async ({ bot, sdk }) => {
     const h = helpers(bot, sdk);
-    const rec = recordTrip(sdk, `${import.meta.dir}/trips_progress.json`, FOOD_RE);
+    const rec = recordTrip(sdk, `${import.meta.dir}/../${process.env.BOT_USERNAME}/trips_progress.json`, FOOD_RE);
     const mory = morytania(bot, sdk);
     const me = () => sdk.getState()!.player!;
     const slayer = () => sdk.getSkill('Slayer')!;
@@ -225,7 +228,7 @@ await runScript(async ({ bot, sdk }) => {
         let idle = 0;
         kills = 0;
         while (kills < left) {
-            if (h.has(WHIP)) return 'whip';
+            if (h.has(PRIZE)) return 'prize';
             if (!task) { await pray(); if (!h.has(POT) && sdk.getPrayerState()!.prayerPoints < 10) return 'prayer low'; }
             if (me().isDead) return 'dead';
             await eat();
@@ -276,7 +279,7 @@ await runScript(async ({ bot, sdk }) => {
     // Past LEVEL: abyssal demons for the whip (1 in 512), without a task, for 3 hours a round.
     async function whip() {
         const p = PLACES['abyssal demons']!, end = Date.now() + 3 * 3_600_000;
-        rec.title('the abyssal whip');
+        rec.title(SHIELD_HUNT ? 'the shield left half' : 'the abyssal whip');
         FOOD = 8; pots = 8;
         let total = 0;
         // The way up passes aberrant specters: without a nose peg every hit takes 14 health and a fifth of sam's Attack and Strength.
@@ -289,19 +292,20 @@ await runScript(async ({ bot, sdk }) => {
             const why = await hunt(p, Infinity, false);
             total += kills;
             console.log(`trip ${trip} over: ${why} | ${kills} abyssal demons, ${total} this round | hp ${me().hp} food ${h.count(FOOD_RE)}`);
-            outcome = why === 'whip' ? 'Got the whip' : why === 'dead' ? 'Died' : 'Still no whip';
+            outcome = why === 'prize' ? 'Got it' : why === 'dead' ? 'Died' : 'Not yet';
             if (why === 'dead') return;
             if (why === 'no targets') throw new Error(`stuck: nothing to hunt at ${h.pos()}`);
             await bank(BANKS.canifis, GEAR.peg);
-            if (why === 'whip') { console.log('done: the abyssal whip reached'); return; }
+            if (why === 'prize') { console.log(`done: ${PRIZE.source} reached`); return; }
         }
-        console.log('done: no whip yet');
+        console.log('done: not dropped yet');
     }
 
     async function round() {
+        if (STEP === 'home') { beyondGate = h.has(KEY); await leave(); console.log(`done: out at ${h.pos()}`); return; }
         await bot.closeInterface();
+        if (slayer().baseLevel >= LEVEL && LEVEL < 99) return whip();
         if (slayer().baseLevel >= 99) { console.log('done: Slayer 99 reached'); return; }
-        if (slayer().baseLevel >= LEVEL) return whip();
         if (me().combat?.inCombat) await leave();   // the gem can't be read under attack
         let task = await readTask() ?? await fetchTask('Vannaka');
         if (task && !PLACES[task.name]) { console.log(`no place for ${task.name}: swapping at Turael`); rec.note('task', `No idea how to do ${task.name}. Asking Turael for something easier.`); task = await fetchTask('Turael'); }
@@ -329,7 +333,7 @@ await runScript(async ({ bot, sdk }) => {
             await go(p.at, task.name, 8);
             rec.note('travel', `Found the ${task.name}.`);
             const why = await hunt(p, task.left);
-            rec.note('leave', { 'food low': `Only ${h.count(FOOD_RE)} sharks left. Going back to the bank.`, 'task done': 'Task finished!', 'no targets': 'Nothing left to fight here.', dead: 'Died.', whip: 'The whip!', 'prayer low': 'Out of prayer potions. Going back to the bank.' }[why]);
+            rec.note('leave', { 'food low': `Only ${h.count(FOOD_RE)} sharks left. Going back to the bank.`, 'task done': 'Task finished!', 'no targets': 'Nothing left to fight here.', dead: 'Died.', prize: 'Got it!', 'prayer low': 'Out of prayer potions. Going back to the bank.' }[why]);
             outcome = why === 'task done' ? 'Task finished' : why === 'dead' ? 'Died' : 'Stopped';
             console.log(`trip ${trip} over: ${why} | Slayer ${slayer().baseLevel} (${Math.round(slayer().experience)} xp) hp ${me().hp} food ${h.count(FOOD_RE)}`);
             if (why === 'dead') return;

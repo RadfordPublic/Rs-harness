@@ -70,7 +70,8 @@ await runScript(async ({ bot, sdk }) => {
             await bot.depositItem(new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'), -1);
         if (!worn(BOW) && !h.has(BOW)) await bot.withdrawItem(BOW, 1).catch(() => {});
         if (worn(MAGIC_BOW) && h.has(/^oak shortbow$/i)) await bot.depositItem(/^oak shortbow$/i, -1);
-        for (const a of sdk.getBankItems().filter(i => ARROWS.test(i.name))) if (arrows() < 300) await bot.withdrawItem(a, a.count);
+        const best = (n: string) => ARROW_TIERS.findIndex(t => n.toLowerCase().startsWith(t));
+        for (const a of sdk.getBankItems().filter(i => ARROWS.test(i.name)).sort((x, y) => best(x.name) - best(y.name))) if (arrows() < 300 && !/^rune/i.test(a.name)) await bot.withdrawItem(a, a.count);   // rune arrows are for the Kalphite Queen
         const f = sdk.getBankItems().find(i => /^shark$/i.test(i.name)) ?? sdk.getBankItems().find(i => FOOD.test(i.name));
         if (f) await bot.withdrawItem(f, Math.min(FOOD_N, f.count));
         const banked = sdk.getBankItems().filter(i => /^herb$/i.test(i.name)).reduce((n, i) => n + i.count, 0);
