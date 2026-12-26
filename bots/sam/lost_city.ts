@@ -20,13 +20,15 @@ import { join } from 'path';
 //   jakut  - Door man at the east market door (3238, 9558) takes the cut diamond; Jakut (3252, 9572) "Yes please." -> buy dragon longsword, wield it
 const ORDER = ['start', 'knife', 'shamus', 'bank', 'boat', 'dungeon', 'axe', 'spirit', 'branch', 'exit', 'home', 'diamond', 'zanaris', 'jakut', 'leave'];
 // Resumes from lost_city_progress.json (the last finished step) unless STEP is given.
-const PROGRESS = join(import.meta.dir, 'lost_city_progress.json');
+const PROGRESS = join(import.meta.dir, '..', process.env.BOT_USERNAME!, 'lost_city_progress.json');
 const saved = loadProgress<{ done?: string }>(PROGRESS, {});
 const FROM = process.env.STEP ?? (saved.done ? ORDER[ORDER.indexOf(saved.done) + 1] ?? 'finished' : 'start');
 const ONLY = !!process.env.ONLY;
 const FOOD = Number(process.env.FOOD ?? 20);
 const BRANCHES = Number(process.env.BRANCHES ?? 3);
 const EAT_AT = 50;
+const FOOD_RE = /^(lobster|shark)$/i;
+const ARMOUR = [/^rune full helm$/i, /^rune (platebody|chainbody)$/i, /^rune platelegs$/i, /^dragonfire shield$/i];
 
 const WARRIOR = { x: 3145, z: 3203 };
 const KNIFE = { x: 3224, z: 3202 };
@@ -50,10 +52,10 @@ await runScript(async ({ bot, sdk }) => {
     const me = () => sdk.getState()!.player;
     const coins = () => h.count(/^coins$/i);
     async function far(t: { x: number; z: number }, label: string, tol = 2) {
-        for (let i = 0; i < 12 && !(await h.walk(t, label, tol)); i++);
+        for (let i = 0; i < 12 && !(await h.walk(t, label, tol)) && !(t.z > 9000 && me().worldZ < 9000); i++);
     }
     async function eat() {
-        if (me().hp < EAT_AT && h.has(/^lobster$/i)) await bot.eatFood(/^lobster$/i);
+        if (me().hp < EAT_AT && h.has(FOOD_RE)) await bot.eatFood(FOOD_RE);
     }
     async function fight(re: RegExp, label: string) {
         const npc = sdk.getNearbyNpcs().filter(n => re.test(n.name) && n.reachable !== false && (!n.inCombat || n.targetIndex !== undefined))
@@ -105,11 +107,11 @@ await runScript(async ({ bot, sdk }) => {
             const o = await bot.openBank();
             if (!o.success) throw new Error(`bank: ${o.message}`);
             for (const n of [...new Set(sdk.getInventory().map(i => i.name))]) {
-                if (/^(knife|lobster|coins)$/i.test(n)) continue;
+                if (/^(knife|lobster|shark|coins)$/i.test(n)) continue;
                 await bot.depositItem(new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'), -1);
             }
-            const need = FOOD - h.count(/^lobster$/i);
-            if (need > 0) await bot.withdrawItem(/^lobster$/i, need);
+            const need = FOOD - h.count(FOOD_RE);
+            if (need > 0) await bot.withdrawItem(FOOD_RE, need);
             if (coins() < 200) await bot.withdrawItem(/^coins$/i, 200 - coins()).catch(() => {});
             await bot.closeBank();
             console.log('inv:', sdk.getInventory().map(i => `${i.name} x${i.count}`).join(', '), '| worn:', sdk.getEquipment().map(e => e.name).join(', '));
@@ -203,6 +205,7 @@ await runScript(async ({ bot, sdk }) => {
         async exit() {
             if (me().worldZ < 9000) return;
             await far(MAGIC_DOOR, 'magic door', 1);
+            if (me().worldZ < 9000) { console.log('out:', h.pos()); return; }   // the walk can open the door itself
             const door = (await sdk.scanNearbyLocs(5)).find(l => l.x === 2874 && l.z === 9750);
             if (!door) { await h.scan('no magic door'); throw new Error('magic door'); }
             await bot.interactLoc(door, 1);
@@ -215,11 +218,11 @@ await runScript(async ({ bot, sdk }) => {
             for (const pt of [{ x: 3240, z: 3700 }, { x: 3200, z: 3620 }, { x: 3130, z: 3540 }, EDGE]) { await eat(); await far(pt, `home ${pt.x},${pt.z}`, 3); }
             await bot.openBank();
             if (coins() < 120_000) await bot.withdrawItem(/^coins$/i, -1);
-            for (const g of [/^rune platebody$/i, /^rune platelegs$/i, /^dragonfire shield$/i]) await bot.withdrawItem(g, 1).catch(() => {});
-            const need = 10 - h.count(/^lobster$/i);
-            if (need > 0) await bot.withdrawItem(/^lobster$/i, need).catch(() => {});
+            for (const g of ARMOUR) await bot.withdrawItem(g, 1).catch(() => {});
+            const need = 10 - h.count(FOOD_RE);
+            if (need > 0) await bot.withdrawItem(FOOD_RE, need).catch(() => {});
             await bot.closeBank();
-            for (const g of [/^rune platebody$/i, /^rune platelegs$/i, /^dragonfire shield$/i]) if (h.has(g)) await bot.equipItem(g);
+            for (const g of ARMOUR) if (h.has(g)) await bot.equipItem(g);
             console.log('coins:', coins());
         },
 
@@ -308,7 +311,7 @@ await runScript(async ({ bot, sdk }) => {
         async leave() {
             // Zanaris ladder out -> Lumbridge swamp (3260, 3171), then Edgeville bank.
             if (me().worldZ > 9000) {
-                await far({ x: MARKET_DOOR.x + 1, z: MARKET_DOOR.z }, 'market door', 1);
+                if (me().worldX >= MARKET_DOOR.x) await h.walk({ x: MARKET_DOOR.x + 1, z: MARKET_DOOR.z }, 'market door', 1);   // may go through it by itself
                 const door = (await sdk.scanNearbyLocs(4)).filter(l => /door/i.test(l.name)).sort((a, b) => a.distance - b.distance)[0];
                 if (door && me().worldX >= MARKET_DOOR.x) { await bot.interactLoc(door, 1); await sdk.waitForTicks(3); }
                 for (let i = 0; i < 6 && me().worldZ > 9000; i++) {

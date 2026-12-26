@@ -19,13 +19,16 @@ export function helpers(bot: BotActions, sdk: BotSDK) {
     async function crossGate() {
         const me = () => sdk.getState()!.player;
         const inside = inKharid({ x: me().worldX, z: me().worldZ });
-        for (let i = 0; i < 6 && !(await bot.walkTo(inside ? 3269 : 3266, 3228, 1)).success; i++);
-        const gate = (await sdk.scanNearbyLocs(5)).find(l => /gate/i.test(l.name) && l.x === 3268);
-        if (!gate) throw new Error(`toll gate not found from ${pos()}`);
-        await bot.interactLoc(gate, 1);
-        await sdk.waitForCondition(s => s.dialog.isOpen, 5_000).catch(() => {});
-        await chat([/^yes, ok/i]);
-        await sdk.waitForCondition(s => (s.player.worldX >= 3268) !== inside, 10_000).catch(() => {});
+        // Several tries: while another bot walks through, the gate is gone or the guard is busy.
+        for (let tries = 0; tries < 5 && (me().worldX >= 3268) === inside; tries++) {
+            for (let i = 0; i < 6 && !(await bot.walkTo(inside ? 3269 : 3266, 3228, 1)).success; i++);
+            const gate = (await sdk.scanNearbyLocs(5)).find(l => /gate/i.test(l.name) && l.x === 3268);
+            if (!gate) { await sdk.waitForTicks(3); continue; }
+            await bot.interactLoc(gate, 1);
+            await sdk.waitForCondition(s => s.dialog.isOpen, 5_000).catch(() => {});
+            await chat([/^yes, ok/i]);
+            await sdk.waitForCondition(s => (s.player.worldX >= 3268) !== inside, 10_000).catch(() => {});
+        }
         if ((me().worldX >= 3268) === inside) throw new Error(`toll gate: still ${inside ? 'in' : 'outside'} Al Kharid (coins ${count(/^coins$/i)})`);
         console.log(`through the toll gate: ${pos()}`);
     }

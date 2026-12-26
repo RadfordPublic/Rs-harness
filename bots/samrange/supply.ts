@@ -5,6 +5,7 @@ import { geBuy, type Want } from '../shared/ge';
 // samherb has listed, then buries the bones there for Prayer (ranged tank build).
 //   SHARKS=100  bun --env-file=bots/samrange/bot.env bots/samrange/supply.ts
 const SHARKS = Number(process.env.SHARKS ?? 100);   // keep this many in the bank
+const BONES_MAX = Number(process.env.BONES) || 'all' as const;   // leave some for another bot
 const VARROCK_WEST_BANK = { x: 3185, z: 3436 };
 const BONES = /^dragon bones$/i;
 
@@ -25,7 +26,7 @@ await runScript(async ({ bot, sdk }) => {
     await bot.closeBank();
     // Prayer 99: no XP left to gain, so leave samherb's bones on the GE.
     const maxed = prayer().baseLevel >= 99;
-    const wants: Want[] = maxed ? [] : [{ re: BONES, amount: 'all' }];
+    const wants: Want[] = maxed ? [] : [{ re: BONES, amount: BONES_MAX }];
     if (sharks < SHARKS) wants.push({ re: /^shark$/i, amount: SHARKS - sharks });
     if (wants.length) console.log('bought:', JSON.stringify(await geBuy(bot, sdk, wants)));
 
@@ -33,7 +34,7 @@ await runScript(async ({ bot, sdk }) => {
     for (const it of [...sdk.getInventory()]) await bot.depositItem(it, -1);
     const start = prayer().baseLevel;
     let buried = 0;
-    for (let batch = 0; batch < (maxed ? 0 : 100); batch++) {
+    for (let batch = 0; batch < 100 && prayer().baseLevel < 99; batch++) {
         if (!sdk.getState()!.bank?.isOpen) await bank();
         const b = sdk.getBankItems().find(i => BONES.test(i.name));
         if (!b) break;
