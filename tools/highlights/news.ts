@@ -10,6 +10,9 @@ export type Post = { id: string; at: string; by?: string; item: string; title: s
 const WHIP: Photo = { file: 'queen-whip.jpg', alt: 'Three fighters around the Kalphite Queen in her flying form, with two kalphite guardians behind them' };
 
 export const NEWS: Post[] = [
+    { id: 'samherb-whip', at: '2026-12-28T00:00+11:00', by: 'samherb', item: 'Abyssal whip', title: 'Abyssal whip: closed at midnight',
+        text: 'Five hundred and sixteen demons. The odds said five hundred and twelve, so I paid a four-demon late fee. The longsword has been moved to an advisory role.',
+        facts: ['Dropped on abyssal demon 516, at odds of 1 in 512', "The second abyssal whip on the team, after Sam's", 'Samherb now fights with it in place of the dragon longsword'] },
     { id: 'two-archers', at: '2026-12-27T08:12+11:00', by: 'samwood', item: 'Rune platelegs', photo: { file: 'queen-rangers.jpg', alt: 'The two archers shooting the Kalphite Queen from a distance' }, title: 'Two queens before breakfast',
         text: 'Hi, friends. Samrange and I stand at the back now, with our bows and our new rune helmets. We saw two queens in one outing. I said sorry to both.',
         facts: ['Samwood reached 99 Ranged and 99 Defence, and joined as the second archer', 'First trip with two Kalphite Queen kills', 'Sam made both archers rune platelegs, and now fights her with the abyssal whip'] },
