@@ -158,7 +158,8 @@ await runScript(async ({ bot, sdk }) => {
         if (!h.has(GEM) && sdk.getBankItems().some(i => GEM.test(i.name))) await bot.withdrawItem(GEM, 1);
         if (key && sdk.getBankItems().some(i => KEY.test(i.name))) await bot.withdrawItem(KEY, 1);
         await bot.withdrawItem(FOOD_RE, FOOD).catch(() => {});
-        if (pots) await bot.withdrawItem(/^prayer potion\(3\)$/i, pots);
+        for (const dose of [3, 2, 1]) if (h.count(POT) < pots) await bot.withdrawItem(new RegExp(`^prayer potion\\(${dose}\\)$`, 'i'), pots - h.count(POT)).catch(() => {});
+        if (pots && !h.has(POT)) throw new Error('not going: out of prayer potions');
         if (pots) for (const re of BOOSTS) if (sdk.getBankItems().some(i => re.test(i.name))) await bot.withdrawItem(re, 3);
         const left = sdk.getBankItems().find(i => FOOD_RE.test(i.name))?.count ?? 0;
         await bot.closeBank();

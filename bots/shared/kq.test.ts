@@ -54,7 +54,7 @@ test('the looter goes once the things show, and home when all are out', () => {
 
 test('gear and loot', () => {
     const melee = Object.values(GEAR.melee).flat(), takes = (n: string) => melee.some(re => re.test(n));
-    expect(['Abyssal whip', 'Dragon longsword', 'Rune full helm', 'Rune chainbody', 'Rune kiteshield', 'Dragon platelegs'].every(takes)).toBe(true);
+    expect(['Abyssal whip', 'Dragon longsword', 'Rune full helm', 'Rune chainbody', 'Rune kiteshield', 'Rune sq shield', 'Dragon platelegs'].every(takes)).toBe(true);
     expect(['Dragon med helm', 'Dragonfire shield', 'Nose peg'].some(takes)).toBe(false);
     expect([lootRank('Dragon chainbody', 1, false), lootRank('Rune chainbody', 1, false), lootRank('Wine of zamorak', 20, false)]).toEqual([0, 1, 2]);
     expect([lootRank('Rune arrow', 12, false), lootRank('Rune arrow', 12, true), lootRank('Rune arrow', 100, false), lootRank('Bones', 1, true)]).toEqual([-1, 2, 2, -1]);
