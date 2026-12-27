@@ -38,7 +38,7 @@ const BOOSTS = [{ re: /^super attack\(\d\)$/i, skill: 'Attack' }, { re: /^super 
 export const GEAR: Record<'melee' | 'ranged', Record<string, RegExp[]>> = {
     melee: {
         weapon: [/^abyssal whip$/i, /^dragon longsword$/i], 'rune helm': [/^rune full helm$/i, /^rune med helm$/i], body: [/^dragon chainbody$/i, /^rune platebody$/i, /^rune chainbody$/i],
-        legs: [/^dragon platelegs$/i, /^rune platelegs$/i], 'rune kiteshield': [/^rune kiteshield$/i], 'amulet of strength': [/^amulet of strength$/i],
+        legs: [/^dragon platelegs$/i, /^rune platelegs$/i], 'rune shield': [/^rune kiteshield$/i, /^rune sq shield$/i], 'amulet of strength': [/^amulet of strength$/i],
     },
     ranged: { 'magic shortbow': [/^magic shortbow$/i], helm: [/^dragon med helm$/i, /^rune med helm$/i, /^coif$/i], body: [/^dragonhide body$/i], legs: [/^rune platelegs$/i, /^dragonhide chaps$/i], vambraces: [/^dragon vambraces$/i], arrows: [/^rune arrow$/i, /^adamant arrow$/i] },
 };
@@ -187,8 +187,10 @@ const main = () => runScript(async ({ bot, sdk }) => {
         const opt = pot?.optionsWithIndex.find(o => /drink/i.test(o.text));
         if (!pot || !opt) return;
         await sdk.sendUseItem(pot.slot, opt.opIndex);
-        await sdk.waitForTicks(2);
-        console.log(`drank ${pot.name}: ${why}, prayer ${prayer().level}`);
+        // A sip right after another, or during a teleport, can be refused without a word.
+        const down = await sdk.waitForCondition(() => sdk.getInventory().find(i => i.slot === pot.slot)?.id !== pot.id, 2_400).then(() => true, () => false);
+        console.log(`${down ? 'drank' : 'could not drink'} ${pot.name}: ${why}, prayer ${prayer().level}`);
+        return down;
     }
     async function tend() {
         if (tending || dead()) return;
@@ -198,7 +200,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
             if (praying && prayer().level < SIP_AT && h.has(POT)) await drink(POT, 'prayer low');
             if (praying && prayer().level > 0) for (const p of PRAYERS) if (!sdk.isPrayerActive(p)) await bot.activatePrayer(p);
             const t = poisoned();
-            if (t > cured) { cured = t; if (h.has(ANTI)) await drink(ANTI, 'poisoned'); else console.log('poisoned, no antipoison'); }
+            if (t > cured && await drink(ANTI, 'poisoned')) cured = t;
         } finally { tending = false; }
     }
     async function stopPraying() { praying = false; await bot.deactivateAllPrayers(); }
@@ -249,6 +251,15 @@ const main = () => runScript(async ({ bot, sdk }) => {
         const varrock = tiles(here(), VARROCK) < 60;
         await openBankAt(varrock ? VARROCK : KHARID);
         await depositAll();
+        // Her guardians' poison does about 100 damage in all: never stand at the bank with it.
+        for (let i = 0; i < 3 && poisoned() > cured; i++) {
+            await take(ANTI, 1);
+            await bot.closeBank();
+            await tend();
+            await openBankAt(varrock ? VARROCK : KHARID);
+            await depositAll();
+        }
+        if (poisoned() > cured) console.log('warning: home, but still poisoned');
         await bot.closeBank();
         console.log(`home: banked at ${varrock ? 'Varrock' : 'Al Kharid'}, hp ${me().hp}`);
     }

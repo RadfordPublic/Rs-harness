@@ -108,7 +108,7 @@ export const TEAM: Photo & { at: [bot: string, x: number][] } = {
 /** The boss they fight as a team. */
 export const QUEEN = {
     monster: 'Kalphite Queen',
-    text: 'She is too much for one bot, so they go as a team: three fighters up close and two archers at the back. She has two forms, and the second one flies.',
+    text: 'She is too much for one bot, so they go as a team: four fighters up close and two archers at the back. She has two forms, and the second one flies.',
     prize: 'The prize was the dragon chainbody, a 1 in 128 drop. It fell on kill 15, and Samherb wears it now.',
-    photo: WHIP, team: ['sam', 'samherb', 'test1', 'samrange', 'samwood'], training: ['samfish'],
+    photo: WHIP, team: ['sam', 'samherb', 'test1', 'samfish', 'samrange', 'samwood'],
 };
