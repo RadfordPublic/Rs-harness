@@ -30,6 +30,7 @@ const GUILD_DOOR = { x: 2583, z: 3088 };     // west doors (2584, 3087-3088), Ma
 const GUILD_STAIRS = { x: 2590, z: 3088 };   // stairs (2590, 3089) up to the store on L1
 const KEEP = /^(knife|staff of fire|steel axe|nature rune)$/i;
 const BOW_STRING = 1777, FLAX = 1779, NATURE = 561, COINS = 995;
+const ALCHABLE = /^(?!magic shortbow).*(long|short)bow$/i;   // he shoots with the magic shortbow, and the fire staff puts it in the pack
 const STRUNG_BOWS = [839, 847, 849, 851, 855, 859];   // longbow, willow long/short, maple, yew, magic
 
 type Recipe = { min: number; log: number; unstrung?: number; product: string; trees: RegExp; spot: Pt };
@@ -161,7 +162,7 @@ await runScript(async ({ bot, sdk }) => {
     async function alchBows() {
         let alched = 0;
         for (;;) {
-            const bow = sdk.getInventory().find(i => /(long|short)bow$/i.test(i.name));
+            const bow = sdk.getInventory().find(i => ALCHABLE.test(i.name));
             if (!bow || invId(NATURE) === 0) break;
             const before = invId(COINS);
             await sdk.sendSpellOnItem(bow.slot, Spells.HIGH_ALCHEMY);
@@ -205,7 +206,7 @@ await runScript(async ({ bot, sdk }) => {
         const gp = bankItem(COINS);
         if (gp) await bot.withdrawItem(gp, gp.count);
         await bot.closeBank();
-        const bows = () => sdk.getInventory().filter(i => /(long|short)bow$/i.test(i.name)).reduce((n, i) => n + i.count, 0);
+        const bows = () => sdk.getInventory().filter(i => ALCHABLE.test(i.name)).reduce((n, i) => n + i.count, 0);
         console.log(`to Yanille with ${bows()} bows, ${invId(COINS)} gp, ${invId(NATURE)} natures`);
         const w = await bot.walkTo(GUILD_DOOR.x, GUILD_DOOR.z, 1, { timeout: 20 * 60_000 });
         if (!w.success) throw new Error(`walk to the Magic Guild: ${w.message}`);

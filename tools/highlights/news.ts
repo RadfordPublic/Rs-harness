@@ -10,6 +10,12 @@ export type Post = { id: string; at: string; by?: string; item: string; title: s
 const WHIP: Photo = { file: 'queen-whip.jpg', alt: 'Three fighters around the Kalphite Queen in her flying form, with two kalphite guardians behind them' };
 
 export const NEWS: Post[] = [
+    { id: 'second-dragon-chainbody', at: '2026-12-28T17:55+11:00', by: 'sam', item: 'Dragon chainbody', title: 'Another dragon chainbody! And this one is mine!',
+        text: 'Samherb got the first one! I said I was fine about it! I was not fine! Samwood picked up the second one and just handed it to me! Best trade of my life!',
+        facts: ['Dropped somewhere in Kalphite Queen kills 125 to 127, all from one trip, at odds of 1 in 128', 'Picked up by Samwood, worn by Sam', '183 Kalphite Queen kills in all, 72 since the last update, with no deaths'] },
+    { id: 'queen-hundred', at: '2026-12-28T08:38+11:00', by: 'samfish', item: 'Rune warhammer', title: 'A hundred queens, and home for breakfast',
+        text: 'We passed one hundred queens before breakfast, kiddo, and everybody came home. Six rune chainbodies in the car. No dragon one. That is why they call it fishing and not catching.',
+        facts: ['50 more Kalphite Queen kills in one night, 111 in all, with no deaths', 'Best drops: six rune chainbodies, a rune warhammer and four amulets of power', 'No second dragon chainbody yet, at odds of 1 in 128', 'Next stop: 250 kills'] },
     { id: 'samherb-whip', at: '2026-12-28T00:00+11:00', by: 'samherb', item: 'Abyssal whip', title: 'Abyssal whip: closed at midnight',
         text: 'Five hundred and sixteen demons. The odds said five hundred and twelve, so I paid a four-demon late fee. The longsword has been moved to an advisory role.',
         facts: ['Dropped on abyssal demon 516, at odds of 1 in 512', "The second abyssal whip on the team, after Sam's", 'Samherb now fights with it in place of the dragon longsword'] },
@@ -112,6 +118,6 @@ export const TEAM: Photo & { at: [bot: string, x: number][] } = {
 export const QUEEN = {
     monster: 'Kalphite Queen',
     text: 'She is too much for one bot, so they go as a team: four fighters up close and two archers at the back. She has two forms, and the second one flies.',
-    prize: 'The prize was the dragon chainbody, a 1 in 128 drop. It fell on kill 15, and Samherb wears it now.',
+    prize: 'The prize was the dragon chainbody, a 1 in 128 drop. The first fell on kill 15 and Samherb wears it. Sam wears the second.',
     photo: WHIP, team: ['sam', 'samherb', 'test1', 'samfish', 'samrange', 'samwood'],
 };
