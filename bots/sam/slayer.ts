@@ -8,17 +8,18 @@ import { BANKS, DUNGEONS, GEAR, parseTask, PLACES, type Place } from '../shared/
 // One Slayer task from start to finish: read the enchanted gem, get a task from Vannaka if there is none (Turael swaps
 // one we can't do), then bank and hunt until it's done. slayer_loop.sh repeats it to 99. LEVEL=85 hunts the whip from there instead;
 // GOAL=shield keeps hunting the same demons until the shield left half drops (1 in about 17,500), banking whips on the way.
+// GOAL=clue hunts hellhounds until a hard clue drops; needs the dusty key and prayer potions.
 // Any bot can run it: progress goes in its own folder.
 //   bun --env-file=bots/sam/bot.env bots/sam/slayer.ts        STEP=task only shows or fetches the task, STEP=home only walks out to the surface
 const STEP = process.env.STEP ?? 'run';
-const SHIELD_HUNT = process.env.GOAL === 'shield';
+const SHIELD_HUNT = process.env.GOAL === 'shield', CLUE_HUNT = process.env.GOAL === 'clue';   // clue: hellhounds, 1 in 64 for a hard clue
 const LEVEL = Number(process.env.LEVEL ?? (SHIELD_HUNT ? 85 : 99));   // 85: abyssal demons
 let FOOD = Number(process.env.FOOD ?? 18);
 const EAT_AT = 55, LEAVE_FOOD = 5;
 
 const VANNAKA: Pt = { x: 3147, z: 9914 }, TURAEL: Pt = { x: 2931, z: 3536 }, NED: Pt = { x: 3099, z: 3258 };
 const ROPE = /^rope$/i, PASS = /^shantay pass$/i;
-const FOOD_RE = /^shark$/i, GEM = /^enchanted gem$/i, KEY = /^dusty key$/i, PRIZE = SHIELD_HUNT ? /^shield left half$/i : /^abyssal whip$/i, COINS = /^coins$/i;
+const FOOD_RE = /^shark$/i, GEM = /^enchanted gem$/i, KEY = /^dusty key$/i, PRIZE = CLUE_HUNT ? /^clue scroll$/i : SHIELD_HUNT ? /^shield left half$/i : /^abyssal whip$/i, COINS = /^coins$/i;
 const SHIELD = /^(dragonfire|anti-dragon) shield$/i, HELM = /^(rune full|dragon med) helm$/i, AMULET = /^amulet of strength$/i, POT = /^prayer potion\([1-4]\)$/i, BOOSTS = [/^super attack\(\d\)$/i, /^super strength\(\d\)$/i];
 const LOOT = /^(clue scroll|half of a key|shield left half|dragon (?!bones).*|dragonstone|abyssal whip|granite .*|mystic .*|rune (?!essence).*|(nature|law|death|blood|chaos) rune|runite bar|adamantite bar|uncut .*|dragon ?hide|dragon bones)$/i;
 
@@ -279,33 +280,40 @@ await runScript(async ({ bot, sdk }) => {
 
     // Past LEVEL: abyssal demons for the whip (1 in 512), without a task, for 3 hours a round.
     async function whip() {
-        const p = PLACES['abyssal demons']!, end = Date.now() + 3 * 3_600_000;
-        rec.title(SHIELD_HUNT ? 'the shield left half' : 'the abyssal whip');
+        const p = PLACES[CLUE_HUNT ? 'hellhounds' : 'abyssal demons']!, end = Date.now() + 3 * 3_600_000;
+        rec.title(CLUE_HUNT ? 'a hard clue' : SHIELD_HUNT ? 'the shield left half' : 'the abyssal whip');
         FOOD = 8; pots = 8;
         let total = 0;
         // The way up passes aberrant specters: without a nose peg every hit takes 14 health and a fifth of sam's Attack and Strength.
-        await bank(BANKS.canifis, GEAR.peg);
-        if (!worn(GEAR.peg)) { await buyGear('peg'); if (STEP !== 'gear') await bank(BANKS.canifis, GEAR.peg); }
+        const rest = () => CLUE_HUNT ? bank(BANKS.falador, undefined, true) : bank(BANKS.canifis, GEAR.peg);
+        await rest();
+        if (!CLUE_HUNT && !worn(GEAR.peg)) { await buyGear('peg'); if (STEP !== 'gear') await bank(BANKS.canifis, GEAR.peg); }
         if (STEP === 'gear') { console.log('done: nose peg worn'); return; }
         for (let trip = 1; Date.now() < end; trip++) {
-            await floor(2);
-            await go(p.at, 'the abyssal demons', 8);
+            if (CLUE_HUNT) { await enter('taverley'); await throughGate(); } else await floor(2);
+            await go(p.at, p.npc.source, 8);
             const why = await hunt(p, Infinity, false);
             total += kills;
-            console.log(`trip ${trip} over: ${why} | ${kills} abyssal demons, ${total} this round | hp ${me().hp} food ${h.count(FOOD_RE)}`);
+            console.log(`trip ${trip} over: ${why} | ${kills} ${CLUE_HUNT ? 'hellhounds' : 'abyssal demons'}, ${total} this round | hp ${me().hp} food ${h.count(FOOD_RE)}`);
             outcome = why === 'prize' ? 'Got it' : why === 'dead' ? 'Died' : 'Not yet';
             if (why === 'dead') return;
             if (why === 'no targets') throw new Error(`stuck: nothing to hunt at ${h.pos()}`);
-            await bank(BANKS.canifis, GEAR.peg);
+            await rest();
             if (why === 'prize') { console.log(`done: ${PRIZE.source} reached`); return; }
         }
         console.log('done: not dropped yet');
     }
 
+    async function throughGate() {
+        if (!h.has(KEY)) throw new Error('not going: no dusty key (STEP=key bots/sam/black_dragons.ts)');
+        if (!(await h.dustyGate(true))) throw new Error('stuck: could not cross the dusty key gate');
+        beyondGate = true;
+    }
+
     async function round() {
         if (STEP === 'home') { beyondGate = h.has(KEY); await leave(); console.log(`done: out at ${h.pos()}`); return; }
         await bot.closeInterface();
-        if (slayer().baseLevel >= LEVEL && LEVEL < 99) return whip();
+        if (CLUE_HUNT || slayer().baseLevel >= LEVEL && LEVEL < 99) return whip();
         if (slayer().baseLevel >= 99) { console.log('done: Slayer 99 reached'); return; }
         if (me().combat?.inCombat) await leave();   // the gem can't be read under attack
         let task = await readTask() ?? await fetchTask('Vannaka');
@@ -326,11 +334,7 @@ await runScript(async ({ bot, sdk }) => {
             if (p.floor) await floor(p.floor);
             if (/dragon/i.test(task.name) && !worn(SHIELD)) throw new Error('not going: no anti-dragon shield worn');
             if (p.dungeon) await enter(p.dungeon);
-            if (p.gate) {
-                if (!h.has(KEY)) throw new Error('not going: no dusty key (STEP=key bots/sam/black_dragons.ts)');
-                if (!(await h.dustyGate(true))) throw new Error('stuck: could not cross the dusty key gate');
-                beyondGate = true;
-            }
+            if (p.gate) await throughGate();
             await go(p.at, task.name, 8);
             rec.note('travel', `Found the ${task.name}.`);
             const why = await hunt(p, task.left);
