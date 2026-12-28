@@ -3,6 +3,7 @@ import type { NearbyNpc } from '../../sdk/types';
 import { runScript } from '../../sdk/runner';
 import { Spells } from '../../sdk/spells';
 import { helpers, type Pt } from '../shared/lib';
+import { solve } from '../shared/puzzle';
 import { updateProgress } from '../shared/progress';
 import { recordTrip } from '../shared/trip';
 
@@ -12,9 +13,10 @@ import { recordTrip } from '../shared/trip';
 //   tools   spade, sextant, watch and chart; all of them end up in the bank
 //   drill   the Wilderness walk with the clue and the tools banked. TO=near: only past the web. TO=far: to the spot
 //   dig     the real thing: dig, kill the wizard, dig again, back out by the lever
+//   talk    a clue that wants somebody talked to, with the puzzle box he hands out (needs shared/puzzle_client.ts as the game client)
 //   open    open the casket at a bank and say what the next clue is
 // Whatever the step, a sam left in the Wilderness by a crash is only brought home and banked.
-// Clues are told apart by item id, as every one is called "Clue scroll". A clue not in DIGS needs a row (or a new kind of step) first.
+// Clues are told apart by item id, as every one is called "Clue scroll". A clue not in DIGS or TALKS needs a row (or a new kind of step) first.
 // A death out there loses the clue for good, so no dragon gear or whip goes, and he turns back early.
 
 export const SPADE = 952, SEXTANT = 2574, WATCH = 2575, CHART = 2576, TOOLS = [SPADE, SEXTANT, WATCH, CHART];
@@ -25,6 +27,12 @@ const pts = (...a: [number, number][]) => a.map(([x, z]) => ({ x, z }));
 export const DIGS: Record<number, Dig> = {
     3558: { x: 3285, z: 3942, guardian: ZAMORAK_WIZARD, casket: 3559, route: pts([3158, 3952], [3187, 3945], [3212, 3944], [3245, 3930], [3284, 3920], [3277, 3928], [3277, 3939], [3285, 3942]) },
 };
+export type Talk = { npc: number; who: string; at: Pt; box?: number; stronghold?: boolean };
+export const TALKS: Record<number, Talk> = {
+    3577: { npc: 162, who: 'a gnome trainer', at: { x: 2469, z: 3423 }, box: 3578, stronghold: true },
+};
+export const GNOME_GATE = { south: { x: 2461, z: 3381 }, north: { x: 2461, z: 3385 } }, inStronghold = (p: Pt) => p.x < 2505 && p.z >= 3385 && p.z < 3530;
+const BOARD = 6980;   // trail_puzzle:com_2, see shared/puzzle_client.ts
 export const LEVER_OUT: Pt = { x: 3154, z: 3924 }, WEB_SOUTH: Pt = { x: 3158, z: 3950 }, WEB: Pt = { x: 3158, z: 3951 };
 export const LEVER_IN: Pt = { x: 2562, z: 3310 }, BANK: Pt = { x: 2655, z: 3283 }, SPADE_AT: Pt = { x: 2574, z: 3331 }, CAMELOT: Pt = { x: 2757, z: 3478 };
 export const AT_PROFESSOR: Pt = { x: 2438, z: 3185 }, AT_MURPHY: Pt = { x: 2668, z: 3161 }, AT_KOJO: Pt = { x: 2569, z: 3248 };
@@ -43,10 +51,11 @@ export const isClue = (i: Item) => /^clue scroll$/i.test(i.name), isCasket = (i:
 export const inKeep = (p: Pt) => p.x >= 3148 && p.x <= 3165 && p.z >= 3917 && p.z <= 3950;
 
 /** `have`: everything carried and banked. */
-export function nextStep(have: Item[]): 'open' | 'tools' | 'dig' | 'unknown clue' | 'no clue' {
+export function nextStep(have: Item[]): 'open' | 'tools' | 'dig' | 'talk' | 'unknown clue' | 'no clue' {
     if (have.some(isCasket)) return 'open';
     const clue = have.find(isClue);
     if (!clue) return 'no clue';
+    if (TALKS[clue.id]) return 'talk';
     if (!DIGS[clue.id]) return 'unknown clue';
     return TOOLS.every(t => have.some(i => i.id === t)) ? 'dig' : 'tools';
 }
@@ -163,7 +172,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
     // ---- The bank ----
     async function openBank() {
         let r = await bot.openBank();
-        if (r.reason === 'no_bank_found' && tiles(here(), BANK) < 350) { await go(BANK, 'Ardougne bank', 4); r = await bot.openBank(); }   // a step that broke off left him in the country
+        if (r.reason === 'no_bank_found' && tiles(here(), BANK) < 350) { if (inStronghold(here())) await gnomeGate(false); await go(BANK, 'Ardougne bank', 4); r = await bot.openBank(); }   // a step that broke off left him in the country
         if (!r.success) throw new Error(`the bank won't open at ${h.pos()}: ${r.message}`);
     }
     async function depositAll() {
@@ -203,6 +212,62 @@ const main = () => runScript(async ({ bot, sdk }) => {
             await sdk.waitForCondition(s => s.dialog.isOpen, 3_000).catch(() => {});
         }
         console.log(`${label}:${(await h.chat([/treasure trails/i, /lost my navigation chart/i])).slice(0, 300)}`);
+    }
+    /** The Stronghold's gate walks him through by itself; the path map has it as a wall. */
+    async function gnomeGate(north: boolean) {
+        await go(north ? GNOME_GATE.south : GNOME_GATE.north, 'the gnome gate', 1);
+        for (let i = 0; i < 5 && inStronghold(here()) !== north; i++) {
+            const g = (await sdk.scanNearbyLocs(8)).find(l => /^gate$/i.test(l.name) && l.optionsWithIndex.some(o => /open/i.test(o.text)));
+            if (g) await sdk.sendInteractLoc(g.x, g.z, g.id, g.optionsWithIndex.find(o => /open/i.test(o.text))!.opIndex);
+            await sdk.waitForCondition(() => inStronghold(here()) === north, 8_000).catch(() => {});
+        }
+        if (inStronghold(here()) !== north) { await h.scan('gate'); throw new Error(`stuck: the gnome gate at ${h.pos()}: ${h.messages().slice(-2).join(' ')}`); }
+        await sdk.waitForTicks(2);
+        console.log(`through the gnome gate: ${h.pos()}`);
+    }
+    /** Undefined without the puzzle client, null while the box is shut. */
+    const puzzle = () => (sdk.getState() as unknown as { puzzle?: number[] | null }).puzzle, ready = () => new Set(puzzle()).size === 25;
+    /** No bot.* calls while it's open: they shut the window. The board stays as it was, unless he logs out. */
+    async function solveBox(box: number) {
+        const t0 = Date.now();
+        for (let i = 0, sent = 0; i < 12; i++) {
+            if (!ready()) { await sdk.sendUseItem(held(box)!.slot, 1); await sdk.waitForCondition(ready, 5_000).catch(() => {}); continue; }
+            const moves = solve(puzzle()!);
+            if (!moves.length) { console.log(`puzzle solved: ${sent} moves in ${Math.round((Date.now() - t0) / 1000)}s`); await bot.closeInterface(); return; }
+            console.log(`puzzle: ${moves.length} moves to go`);
+            for (const slot of moves) {
+                await sdk.sendUseItem(slot, 5, BOARD); sent++;
+                if (!await sdk.waitForCondition(() => puzzle()?.[slot] === -1, 2_000).then(() => true, () => false)) break;   // look again and solve from there
+            }
+        }
+        throw new Error('the puzzle box would not solve');
+    }
+    async function talk() {
+        await openBank();
+        const clue = everything().find(i => TALKS[i.id]);
+        if (!clue) throw new Error('no clue that wants a talk');
+        const t = TALKS[clue.id]!;
+        if (t.box && puzzle() === undefined) throw new Error('this one hands out a puzzle box: start shared/puzzle_client.ts as the game client first');
+        await depositAll();
+        await takeId(clue.id);
+        if (t.box && sdk.getBankItems().some(i => i.id === t.box)) await takeId(t.box);
+        await take(FOOD, 5);
+        await toCamelot();
+        if (t.stronghold && !inStronghold(here())) await gnomeGate(true);
+        let before = counts();
+        if (!t.box || !held(t.box)) await talkTo(t.npc, t.at, t.who);
+        if (t.box && held(clue.id)) {
+            if (!held(t.box)) throw new Error(`no puzzle box from ${t.who}: ${h.messages().slice(-2).join(' ')}`);
+            await solveBox(t.box);
+            before = counts();
+            await talkTo(t.npc, t.at, t.who);
+        }
+        if (held(clue.id)) throw new Error(`${t.who} did not take the clue`);
+        await settle(clue.id, before);
+        if (inStronghold(here())) await gnomeGate(false);
+        await go(BANK, 'Ardougne bank', 4);
+        await openBank(); await depositAll(); await bot.closeBank();
+        console.log('done: talked');
     }
     async function tools() {
         await openBank();
@@ -320,6 +385,24 @@ const main = () => runScript(async ({ bot, sdk }) => {
         finally { rec.stop(why); }
     }
 
+    const counts = () => pack().reduce<Record<string, number>>((n, i) => { n[i.name] = (n[i.name] ?? 0) + i.count; return n; }, {});
+    /** A step is handed in: notes the next clue, or takes the reward. `before`: the pack ahead of it. */
+    async function settle(step: number, before: Record<string, number>) {
+        await sdk.waitForCondition(s => !!s.interface?.isOpen || pack().some(isClue), 6_000).catch(() => {});
+        await sdk.waitForTicks(2);
+        if (!pack().some(isClue)) {
+            // The reward comes only once its window is shut, and a logout before that could lose it.
+            await bot.closeInterface();
+            const gained = () => Object.entries(counts()).map(([n, c]) => [n, c - (before[n] ?? 0)] as const).filter(([, c]) => c > 0);
+            await sdk.waitForCondition(() => gained().length > 0, 10_000).catch(() => {});
+            await sdk.waitForTicks(3);
+            const got = Object.fromEntries(gained());
+            console.log(`REWARD: ${Object.entries(got).map(([n, c]) => `${n} x${c}`).join(', ') || 'nothing in the pack?'}`);
+            for (const m of h.messages().slice(-4)) console.log(`> ${m}`);
+            log(p => { p.opened.push(step); p.rewards.push(got); });
+        } else { await h.chat(); log(p => { p.opened.push(step); }); }
+        report(pack());
+    }
     async function open() {
         await openBank();
         const casket = everything().find(isCasket);
@@ -328,20 +411,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
         const c = held(casket.id)!;
         await sdk.sendUseItem(c.slot, c.optionsWithIndex.find(o => /open/i.test(o.text))?.opIndex ?? 1);
         await sdk.waitForCondition(() => !held(casket.id), 6_000);
-        await sdk.waitForCondition(s => !!s.interface?.isOpen || pack().some(isClue), 6_000).catch(() => {});
-        await sdk.waitForTicks(2);
-        if (!pack().some(isClue)) {
-            // The reward comes only once its window is shut, and a logout before that could lose it.
-            await bot.closeInterface();
-            await sdk.waitForCondition(() => pack().length > 0, 10_000).catch(() => {});
-            await sdk.waitForTicks(3);
-            const got: Record<string, number> = {};
-            for (const i of pack()) got[i.name] = (got[i.name] ?? 0) + i.count;
-            console.log(`REWARD: ${Object.entries(got).map(([n, c]) => `${n} x${c}`).join(', ') || 'nothing in the pack?'}`);
-            for (const m of h.messages().slice(-4)) console.log(`> ${m}`);
-            log(p => { p.opened.push(casket.id); p.rewards.push(got); });
-        } else { await h.chat(); log(p => { p.opened.push(casket.id); }); }
-        report(pack());
+        await settle(casket.id, {});
         if (pack().length) { await openBank(); await depositAll(); await bot.closeBank(); }
         console.log('done: opened');
     }
@@ -363,6 +433,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
         const clue = have.find(isClue)!.id;
         await trip(clue, DIGS[clue]!.route);
     }
+    else if (STEP === 'talk') await talk();
     else if (STEP === 'open') await open();
     else throw new Error(`no step ${STEP}`);
 }, { timeout: 40 * 60_000 });

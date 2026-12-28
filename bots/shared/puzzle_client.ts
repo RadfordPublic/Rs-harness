@@ -1,6 +1,6 @@
 // The headless game client, able to see and play a clue's puzzle box. Runs in place of runner.ts, from server/webclient and with HOME set
 // (see client.ps1 in the repo above):   bun ../../bots/shared/puzzle_client.ts <bot>
-// While the box is open its 25 item ids (-1 for the blank) are in `(sdk.getState() as any).puzzle`; sdk.sendUseItem(slot, 5, 6980) slides a tile.
+// While the box is open its 25 item ids (-1 for the blank) are in `(sdk.getState() as any).puzzle`, else null; sdk.sendUseItem(slot, 5, 6980) slides a tile.
 import '../../server/webclient/src/lite/dom-shim';   // must be first
 import IfType from '../../server/webclient/src/config/IfType';
 import { ClientProt } from '../../server/webclient/src/io/ClientProt';
@@ -23,7 +23,7 @@ client.useInventoryItem = function (slot, op, com) {
 };
 client.collectBotState = function (tick) {
     const state = collect.call(this, tick);
-    return state && this.mainModalId === PUZZLE ? Object.assign(state, { puzzle: board() }) : state;
+    return state && Object.assign(state, { puzzle: this.mainModalId === PUZZLE ? board() : null });
 };
 
 if (import.meta.main) await import('../../server/webclient/src/lite/runner');   // takes the bot's name from the command line

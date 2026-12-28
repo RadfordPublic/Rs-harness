@@ -99,8 +99,8 @@ test.skipIf(!existsSync(`${FILES}/interface`))('the patched client slides tiles 
     expect(c.useInventoryItem(blank, 5, BOARD)).toBe(false);
     expect(c.out.pos).toBe(from);
 
-    const puzzle = () => (c.collectBotState(1) as { puzzle?: number[] }).puzzle;
-    expect(puzzle()).toBeUndefined();
+    const puzzle = () => (c.collectBotState(1) as unknown as { puzzle: number[] | null }).puzzle;
+    expect(puzzle()).toBeNull();
     c.mainModalId = PUZZLE;
     expect(puzzle()).toEqual(tiles);
 });

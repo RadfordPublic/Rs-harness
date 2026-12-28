@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { findLongPath } from '../../sdk/pathfinding';
 import type { Pt } from '../shared/lib';
-import { AT_KOJO, AT_MURPHY, AT_PROFESSOR, BANK, CAMELOT, CHART, describe as clueText, DIGS, inKeep, LEVER_IN, LEVER_OUT, nextStep, notReady, SEXTANT, SPADE, SPADE_AT, WATCH, wayBack, WEB_SOUTH } from './clue';
+import { readFileSync } from 'fs';
+import { AT_KOJO, AT_MURPHY, AT_PROFESSOR, BANK, CAMELOT, CHART, describe as clueText, DIGS, GNOME_GATE, inKeep, inStronghold, LEVER_IN, LEVER_OUT, nextStep, notReady, SEXTANT, SPADE, SPADE_AT, TALKS, WATCH, wayBack, WEB_SOUTH } from './clue';
 
 // bun test ./bots/sam/clue.test.ts   (from rs-sdk/). The path map takes about 20 s to load.
 const item = (id: number, name: string) => ({ id, name });
@@ -13,6 +14,7 @@ test('what to do next', () => {
     expect(nextStep([clue])).toBe('tools');
     expect(nextStep([clue, ...tools.slice(1)])).toBe('tools');
     expect(nextStep([clue, ...tools])).toBe('dig');
+    expect(nextStep([item(3577, 'Clue scroll')])).toBe('talk');
     expect(nextStep([item(3560, 'Clue scroll'), ...tools])).toBe('unknown clue');
     expect(nextStep([item(3559, 'Casket'), ...tools])).toBe('open');
     expect(nextStep([item(405, 'Casket'), clue, ...tools])).toBe('dig');   // from a fishing net
@@ -41,6 +43,12 @@ test('the spots and caskets are the server\'s own', () => {
     }
 });
 
+test('the people and puzzle boxes are the server\'s own', () => {
+    const pack = (f: string) => readFileSync(`${import.meta.dir}/../../server/content/pack/${f}.pack`, 'latin1').split(/\r?\n/);
+    for (const [id, t] of Object.entries(TALKS)) if (t.box) expect(pack('obj')).toContain(`${t.box}=${clueText(+id).split(' | ')[0]}_puzzlebox`);
+    expect(pack('npc')).toContain(`${TALKS[3577]!.npc}=gnometrainer`);
+});
+
 test('only the keep is on the lever\'s side of the web', () => {
     expect([LEVER_OUT, WEB_SOUTH].map(inKeep)).toEqual([true, true]);
     for (const { route } of Object.values(DIGS)) expect(route.some(inKeep)).toBe(false);   // most of it lies further south than the web
@@ -67,4 +75,7 @@ test('every leg can be walked, both ways, clear of the hellhounds', () => {
     for (const { route } of Object.values(DIGS)) for (const r of [route, [...route].reverse()]) for (let i = 1; i < r.length; i++) expect(leg(r[i - 1]!, r[i]!)).toBeGreaterThan(12);
     const town = [CAMELOT, SPADE_AT, AT_PROFESSOR, AT_MURPHY, AT_KOJO, AT_PROFESSOR, BANK, LEVER_IN, BANK];
     for (let i = 1; i < town.length; i++) leg(town[i - 1]!, town[i]!);
+    expect([GNOME_GATE.south, GNOME_GATE.north, TALKS[3577]!.at, BANK].map(inStronghold)).toEqual([false, true, true, false]);
+    leg(BANK, GNOME_GATE.south); leg(GNOME_GATE.south, BANK); leg(CAMELOT, GNOME_GATE.south);
+    leg(GNOME_GATE.north, TALKS[3577]!.at); leg(TALKS[3577]!.at, GNOME_GATE.north);
 }, 90_000);
