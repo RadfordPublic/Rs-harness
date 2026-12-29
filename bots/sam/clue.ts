@@ -5,6 +5,8 @@ import { Spells } from '../../sdk/spells';
 import { helpers, type Pt } from '../shared/lib';
 import { solve } from '../shared/puzzle';
 import { updateProgress } from '../shared/progress';
+import { forfeit, inRing, LOBBY, startDuel } from '../shared/duel';
+import { DOCKS, sail } from '../shared/ship';
 import { recordTrip } from '../shared/trip';
 import { AT as OGRES, ogreCity, where } from './watchtower';
 
@@ -15,35 +17,78 @@ import { AT as OGRES, ogreCity, where } from './watchtower';
 //   drill   the Wilderness walk with the clue and the tools banked. TO=near: only past the web. TO=far: to the spot. CLUE=<id>: whose spot
 //   dig     the real thing: dig, kill the wizard, dig again, back out by the lever
 //   talk    a clue that wants somebody talked to, with the puzzle box he hands out (needs shared/puzzle_client.ts as the game client)
+//   search  a map clue whose cross is on a crate
 //   open    open the casket at a bank and say what the next clue is
 // Whatever the step, a sam left in the Wilderness or among the ogres by a crash is only brought home and banked.
-// Clues are told apart by item id, as every one is called "Clue scroll". A clue not in DIGS or TALKS needs a row (or a new kind of step) first.
+// Clues are told apart by item id, as every one is called "Clue scroll". A clue not in DIGS, TALKS or SEARCHES needs a row (or a new kind of step) first.
 // A death out there loses the clue for good, so no dragon gear or whip goes, and he turns back early.
 
 export const SPADE = 952, SEXTANT = 2574, WATCH = 2575, CHART = 2576, TOOLS = [SPADE, SEXTANT, WATCH, CHART];
 const PROFESSOR = 488, MURPHY = 463, KOJO = 223, ZAMORAK_WIZARD = 1007, SARADOMIN_WIZARD = 1264;
 /** `tools`: what the dig needs besides the clue. Without a `guardian` the casket is simply there. `shield`: against the Zamorak wizard's spells, or the Saradomin wizard's poisoned dagger (he only casts then, without poison).
- *  `tele`: an ordinary spot, on foot from that teleport. Without that or a `route` it's the island behind the ogre city (the Watchtower quest, see watchtower.ts), and the way home is a teleport. */
-export type Dig = Pt & { tools: number[]; guardian?: number; casket: number; shield: 'protect_from_magic' | 'protect_from_melee'; route?: Pt[]; tele?: keyof typeof TELES };
+ *  `tele`: an ordinary spot, on foot from that teleport. `isle`: Cairn Isle, by ship and over the rocks. `sewer`: the giants' cave under Varrock, from that teleport. `stand`: where to dig when the spot itself is blocked. Without any of those it's the island behind the ogre city (the Watchtower quest, see watchtower.ts), and the way home is a teleport. */
+export type Dig = Pt & { tools: number[]; guardian?: number; casket: number; shield: 'protect_from_magic' | 'protect_from_melee'; route?: Pt[]; tele?: keyof typeof TELES; isle?: true; sewer?: true; duel?: true; stand?: Pt };
 /** `rune`: what each takes besides a law and three air. */
 export const TELES = {
     lumbridge: { spell: Spells.LUMBRIDGE_TELEPORT, rune: /^earth rune$/i, x: 3222, z: 3218 },
     varrock: { spell: Spells.VARROCK_TELEPORT, rune: /^fire rune$/i, x: 3213, z: 3424 },
     falador: { spell: Spells.FALADOR_TELEPORT, rune: /^water rune$/i, x: 2965, z: 3380 },
+    camelot: { spell: Spells.CAMELOT_TELEPORT, rune: /^air rune$/i, x: 2757, z: 3478 },   // air only, five of them
 };
 const pts = (...a: [number, number][]) => a.map(([x, z]) => ({ x, z }));
+const SPIDERS = pts([3158, 3952], [3187, 3945], [3212, 3944], [3245, 3930], [3229, 3904], [3220, 3903], [3205, 3888], [3190, 3885], [3170, 3885]);
 /** `route` starts north of the web and ends beside the spot. It keeps away from the hellhounds' spawns; one long walk wouldn't. */
 export const DIGS: Record<number, Dig> = {
     3558: { x: 3285, z: 3942, tools: TOOLS, guardian: ZAMORAK_WIZARD, casket: 3559, shield: 'protect_from_magic', route: pts([3158, 3952], [3187, 3945], [3212, 3944], [3245, 3930], [3284, 3920], [3277, 3928], [3277, 3939], [3285, 3942]) },
     3546: { ...OGRES.spot, tools: TOOLS, guardian: SARADOMIN_WIZARD, casket: 3547, shield: 'protect_from_melee' },
+    2733: { x: 3140, z: 3804, tools: TOOLS, guardian: ZAMORAK_WIZARD, casket: 2734, shield: 'protect_from_magic', route: [...SPIDERS, ...pts([3167, 3875], [3156, 3846], [3153, 3820], [3140, 3804])] },   // level 36, among moss giants
+    // Level 56, the far north-west among ice warriors and giants: past the Mage Arena on its north side, then well south of the pirates' hut.
+    2725: { x: 2987, z: 3963, tools: TOOLS, guardian: ZAMORAK_WIZARD, casket: 2726, shield: 'protect_from_magic', route: pts([3158, 3952], [3129, 3957], [3089, 3959], [3068, 3943], [3049, 3931], [3029, 3921], [3016, 3911], [2989, 3911], [2982, 3920], [2982, 3943], [2987, 3963]) },
+    2727: { x: 3159, z: 3959, tools: TOOLS, guardian: ZAMORAK_WIZARD, casket: 2728, shield: 'protect_from_magic', route: pts([3158, 3952], [3159, 3959]) },   // level 55, just north of the web
+    3530: { x: 2763, z: 2974, tools: TOOLS, guardian: SARADOMIN_WIZARD, casket: 3531, shield: 'protect_from_melee', isle: true },
+    2745: { x: 3055, z: 3696, tools: TOOLS, guardian: ZAMORAK_WIZARD, casket: 2746, shield: 'protect_from_magic', tele: 'falador' },   // Wilderness level 23, east of the bandits
+    2743: { x: 3168, z: 3677, tools: TOOLS, guardian: ZAMORAK_WIZARD, casket: 2744, shield: 'protect_from_magic', tele: 'varrock' },   // level 20, the graveyard with the zombies
+    2790: { x: 3161, z: 9905, stand: { x: 3160, z: 9905 }, tools: [SPADE], casket: 2791, shield: 'protect_from_melee', tele: 'varrock', sewer: true },   // the moss giants' cauldron
+    // Inside a Duel Arena ring, so only during a duel: samherb runs shared/duel.ts with MATE=sam at the same time.
+    3554: { x: 3374, z: 3250, tools: TOOLS, casket: 3555, shield: 'protect_from_melee', duel: true },
+    2774: { x: 3089, z: 3468, stand: { x: 3089, z: 3469 }, tools: [SPADE], casket: 2775, shield: 'protect_from_melee', tele: 'varrock' },   // the ruin by Edgeville, clear of its nettles
+    2783: { x: 2599, z: 3267, tools: [SPADE], casket: 2784, shield: 'protect_from_melee', tele: 'camelot' },   // Ardougne zoo
+    2786: { x: 3174, z: 3663, tools: [SPADE], casket: 2787, shield: 'protect_from_melee', tele: 'varrock' },   // level 18, the graveyard with the zombies
+    3520: { x: 2616, z: 3077, tools: [SPADE], casket: 3521, shield: 'protect_from_melee', tele: 'camelot' },   // Yanille
     2780: { x: 3085, z: 3255, tools: [SPADE], casket: 2781, shield: 'protect_from_melee', tele: 'lumbridge' },   // under the window of Aggie's house
     // Wilderness level 46, among giant spiders: nobody guards it. Round by the gate at 3224,3904, as the hellhounds are in between.
-    2788: { x: 3170, z: 3885, tools: [SPADE], casket: 2789, shield: 'protect_from_melee', route: pts([3158, 3952], [3187, 3945], [3212, 3944], [3245, 3930], [3229, 3904], [3220, 3903], [3205, 3888], [3190, 3885], [3170, 3885]) },
+    2788: { x: 3170, z: 3885, tools: [SPADE], casket: 2789, shield: 'protect_from_melee', route: SPIDERS },
 };
-export type Talk = { npc: number; who: string; at: Pt; box?: number; stronghold?: boolean };
+/** The Wilderness on foot from Falador or Varrock, no lever. Teleports only work up to level 20 (z 3679), so from further north he walks south first. */
+export const lowWild = (p: Pt) => (p.x < 3110 || p.x > 3140 && p.x < 3260) && p.z >= 3528 && p.z < 3720;
+export const teleSpot = (p: Pt): Pt => ({ x: p.x < 3110 ? 3048 : 3168, z: 3640 });
+/** Varrock sewers: the web lies between the manhole and the giants. */
+export const MANHOLE: Pt = { x: 3237, z: 3459 }, SEWER: Pt = { x: 3237, z: 9859 }, SEWER_WEB: Pt = { x: 3210, z: 9898 };
+/** Cairn Isle: south through the jungle from Brimhaven, over the rocks (Agility 15) and a bridge that throws some people off. */
+export const JUNGLE_STRIP: Pt = { x: 2766, z: 3147 }, ROCKS_EAST: Pt = { x: 2795, z: 2979 }, ROCKS_WEST: Pt = { x: 2791, z: 2979 };
+export const onKaramja = (p: Pt) => p.x > 2740 && p.x < 2970 && p.z > 2900 && p.z < 3240;
+/** Without a `tele` it's on foot from Camelot. */
+export type Talk = { npc: number; who: string; at: Pt; box?: number; stronghold?: boolean; west?: true; tele?: keyof typeof TELES };
 export const TALKS: Record<number, Talk> = {
     3577: { npc: 162, who: 'a gnome trainer', at: { x: 2469, z: 3423 }, box: 3578, stronghold: true },
+    3570: { npc: 170, who: 'the gnome pilot', at: { x: 2848, z: 3498 }, box: 3571 },   // the glider on White Wolf Mountain; the other pilots don't want it
+    2792: { npc: 0, who: 'Hans', at: { x: 3207, z: 3233 }, tele: 'lumbridge' },
+    2793: { npc: 801, who: 'Abbot Langley', at: { x: 3058, z: 3484 }, tele: 'falador' },
+    2794: { npc: 747, who: 'Oziach', at: { x: 3069, z: 3517 }, box: 2795, tele: 'varrock' },
+    2796: { npc: 883, who: 'Sir Prysin', at: { x: 3204, z: 3473 }, tele: 'varrock' },
+    2797: { npc: 783, who: 'Wilough', at: { x: 3221, z: 3435 }, box: 2798, tele: 'varrock' },
+    2799: { npc: 296, who: 'General Bentnoze', at: { x: 2958, z: 3511 }, box: 2800, tele: 'falador' },
+    3564: { npc: 1182, who: 'Lord Iorwerth', at: { x: 2204, z: 3252 }, box: 3565, west: true },
 };
+/** `at`: beside the crate. Without a `tele` it's on foot from Camelot. */
+export type Search = { crate: Pt; at: Pt; tele?: keyof typeof TELES };
+export const SEARCHES: Record<number, Search> = {
+    2722: { crate: { x: 3309, z: 3503 }, at: { x: 3309, z: 3502 }, tele: 'varrock' },   // the lumber yard, over the broken fence
+    3574: { crate: { x: 2576, z: 3464 }, at: { x: 2576, z: 3465 } },   // outside the dwarves' shed, south of the Fishing Guild
+    3524: { crate: { x: 2459, z: 3179 }, at: { x: 2459, z: 3180 } },   // in the shed by the Observatory
+};
+export const FENCE = { south: { x: 3305, z: 3492 }, north: { x: 3305, z: 3493 } }, VARROCK_BANK: Pt = { x: 3253, z: 3421 };
+export const inYard = (p: Pt) => p.x >= 3295 && p.x <= 3315 && p.z >= FENCE.north.z && p.z <= 3515;
 export const GNOME_GATE = { south: { x: 2461, z: 3381 }, north: { x: 2461, z: 3385 } }, inStronghold = (p: Pt) => p.x < 2505 && p.z >= 3385 && p.z < 3530;
 const BOARD = 6980;   // trail_puzzle:com_2, see shared/puzzle_client.ts
 export const LEVER_OUT: Pt = { x: 3154, z: 3924 }, WEB_SOUTH: Pt = { x: 3158, z: 3950 }, WEB: Pt = { x: 3158, z: 3951 };
@@ -64,11 +109,12 @@ export const isClue = (i: Item) => /^clue scroll$/i.test(i.name), isCasket = (i:
 export const inKeep = (p: Pt) => p.x >= 3148 && p.x <= 3165 && p.z >= 3917 && p.z <= 3950;
 
 /** `have`: everything carried and banked. */
-export function nextStep(have: Item[]): 'open' | 'tools' | 'dig' | 'talk' | 'unknown clue' | 'no clue' {
+export function nextStep(have: Item[]): 'open' | 'tools' | 'dig' | 'talk' | 'search' | 'unknown clue' | 'no clue' {
     if (have.some(isCasket)) return 'open';
     const clue = have.find(isClue);
     if (!clue) return 'no clue';
     if (TALKS[clue.id]) return 'talk';
+    if (SEARCHES[clue.id]) return 'search';
     const dig = DIGS[clue.id];
     if (!dig) return 'unknown clue';
     return dig.tools.every(t => have.some(i => i.id === t)) ? 'dig' : 'tools';
@@ -90,7 +136,7 @@ export function notReady(worn: Item[], pack: Item[], drill: boolean): string | n
     if (!dig.route && (n(/^law rune$/i) < 1 || n(/^air rune$/i) < 5)) return 'no runes to teleport home';
     if (dig.tele && !pack.some(i => TELES[dig.tele!].rune.test(i.name))) return `no rune for the ${dig.tele} teleport`;
     if (dig.tele) return missingTools(dig, pack);
-    if (!dig.route && n(/^coins$/i) < 20) return 'no 20 coins for the ogre at the bridge';
+    if (!dig.route && n(/^coins$/i) < 30) return 'no coins for the ogre at the bridge or the ship';
     if (!dig.route && !pack.some(i => ANTI.test(i.name))) return 'no antipoison';
     return missingTools(dig, pack);
 }
@@ -118,6 +164,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
     const me = () => sdk.getState()!.player!, here = (): Pt => ({ x: me().worldX, z: me().worldZ });
     const tiles = (a: Pt, b: Pt) => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z)), near = (t: Pt, d: number) => me().level === 0 && tiles(here(), t) <= d;
     const life = me().lifeId, dead = () => me().isDead || me().lifeId !== life;
+    const away = () => ogres() || onKaramja(here()) || lowWild(here());
     const deep = () => here().z >= 3600 && here().z < 4000, ogres = () => ['city', 'ledge', 'island'].includes(where(here()));
     const pack = () => sdk.getInventory(), held = (id: number) => pack().find(i => i.id === id);
     const prayer = () => sdk.getSkill('Prayer')!.level;
@@ -150,7 +197,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
     /** Throws when it's time to turn back. */
     function check() {
         if (dead()) throw new Error('died');
-        if (leaving || !deep() && !ogres()) return;
+        if (leaving || !deep() && !away()) return;
         const other = sdk.getNearbyPlayers().find(p => !OURS.includes(p.name.toLowerCase()));
         if (other) throw new Error(`another player is here: ${other.name}`);
         if (h.count(FOOD) <= MIN_FOOD) throw new Error('food low');
@@ -180,20 +227,50 @@ const main = () => runScript(async ({ bot, sdk }) => {
     }
     /** Each cut works half the time, and the web is back after 100 ticks. The path map has it as a wall, so the step through is a plain click. */
     async function web(north: boolean) {
-        const through = () => !tiles(here(), WEB) ? false : inKeep(here()) !== north, to = { x: WEB.x, z: WEB.z + (north ? 1 : -1) };
+        await cut(WEB, north, () => tiles(here(), WEB) > 0 && inKeep(here()) !== north);
+    }
+    async function cut(web: Pt, north: boolean, through: () => boolean) {
+        const to = { x: web.x, z: web.z + (north ? 1 : -1) };
         for (let i = 0; i < 40 && !through(); i++) {
             await tend(); check();
-            const w = (await sdk.scanNearbyLocs(6)).find(l => l.x === WEB.x && l.z === WEB.z && l.optionsWithIndex.some(o => /slash/i.test(o.text)));
+            const w = (await sdk.scanNearbyLocs(6)).find(l => l.x === web.x && l.z === web.z && l.optionsWithIndex.some(o => /slash/i.test(o.text)));
             if (w) { await bot.interactLoc(w, /slash/i); await sdk.waitForTicks(2); }
             else { await sdk.sendWalk(to.x, to.z); await sdk.waitForCondition(through, 3_000).catch(() => {}); }
         }
         if (!through()) { await h.scan('web'); throw new Error(`stuck: the web at ${h.pos()}: ${h.messages().slice(-2).join(' ')}`); }
         console.log(`through the web: ${h.pos()}`);
     }
+    async function toGiants(spot: Pt) {
+        await go(MANHOLE, 'the manhole', 1);
+        for (let i = 0; i < 6 && here().z < 6000; i++) {   // open it, then climb
+            const m = (await sdk.scanNearbyLocs(4)).find(l => /^manhole$/i.test(l.name) && l.optionsWithIndex.some(o => /open|climb/i.test(o.text)));
+            if (m) await bot.interactLoc(m, m.optionsWithIndex.some(o => /climb/i.test(o.text)) ? /climb/i : /open/i);
+            await sdk.waitForCondition(() => here().z > 6000, 4_000).catch(() => {});
+        }
+        if (here().z < 6000) { await h.scan('manhole'); throw new Error(`stuck: the manhole at ${h.pos()}`); }
+        await go({ x: SEWER_WEB.x, z: SEWER_WEB.z + 1 }, 'the web', 0);
+        await cut(SEWER_WEB, false, () => here().z < SEWER_WEB.z);
+        await go(spot, 'the giants', 0);
+    }
+    async function toIsle(spot: Pt) {
+        await go(DOCKS.ardougne, 'the ship');
+        await sail(bot, sdk, DOCKS.ardougne);
+        await go(JUNGLE_STRIP, 'the jungle', 1);
+        await sdk.sendWalk(2768, 3145); await sdk.waitForTicks(4);   // one long walk from here gets stuck between the trees
+        await go(ROCKS_EAST, 'the rocks', 0);
+        for (let i = 0; i < 10 && here().x > ROCKS_WEST.x + 1; i++) {   // a slip costs some health and he's back where he was
+            await tend(); check();
+            const l = (await sdk.scanNearbyLocs(6)).find(l => /^rocks$/i.test(l.name) && l.x === 2794 && l.z === ROCKS_EAST.z);
+            if (l) await bot.interactLoc(l, /climb/i);
+            await sdk.waitForCondition(() => here().x <= ROCKS_WEST.x + 1, 6_000).catch(() => {});
+        }
+        if (here().x > ROCKS_WEST.x + 1) throw new Error(`stuck: the rocks at ${h.pos()}: ${h.messages().slice(-2).join(' ')}`);
+        await go(spot, 'the isle', 1);
+    }
     const city = ogreCity(bot, sdk, go);
     async function out(route?: Pt[]) {
         leaving = true;
-        if (!route) { await tend(); await city.teleport(); praying = false; await bot.deactivateAllPrayers(); return; }
+        if (!route) { await tend(); if (lowWild(here()) && here().z >= 3680) await go(teleSpot(here()), 'where teleports work', 4); await city.teleport(); praying = false; await bot.deactivateAllPrayers(); return; }
         if (!inKeep(here())) { for (const p of wayBack(here(), route)) await go(p, 'the way back'); await web(false); }
         await go(LEVER_OUT, 'the lever');
         await lever(() => !deep());
@@ -203,6 +280,9 @@ const main = () => runScript(async ({ bot, sdk }) => {
 
     // ---- The bank ----
     async function openBank() {
+        if (inYard(here())) { await fence(false); await go(VARROCK_BANK, 'Varrock bank', 4); }   // no other way out
+        if (inRing(here())) await forfeit(sdk, h);
+        if (tiles(here(), LOBBY) < 60) await go(VARROCK_BANK, 'Varrock bank', 4);   // while he still holds the gate's 10 coins
         let r = await bot.openBank();
         if (r.reason === 'no_bank_found' && tiles(here(), BANK) < 350) { if (inStronghold(here())) await gnomeGate(false); await go(BANK, 'Ardougne bank', 4); r = await bot.openBank(); }   // a step that broke off left him in the country
         if (!r.success) throw new Error(`the bank won't open at ${h.pos()}: ${r.message}`);
@@ -275,16 +355,21 @@ const main = () => runScript(async ({ bot, sdk }) => {
         throw new Error('the puzzle box would not solve');
     }
     async function talk() {
-        await openBank();
-        const clue = everything().find(i => TALKS[i.id]);
+        const there = pack().find(i => TALKS[i.id]?.west);   // regicide.ts brings him and the clue to the elves; there is no bank out there
+        if (!there) await openBank();
+        const clue = there ?? everything().find(i => TALKS[i.id]);
         if (!clue) throw new Error('no clue that wants a talk');
         const t = TALKS[clue.id]!;
+        if (t.west && !there) throw new Error('run regicide.ts first: it takes the clue to the elf lands');
         if (t.box && puzzle() === undefined) throw new Error('this one hands out a puzzle box: start shared/puzzle_client.ts as the game client first');
-        await depositAll();
-        await takeId(clue.id);
-        if (t.box && sdk.getBankItems().some(i => i.id === t.box)) await takeId(t.box);
-        await take(FOOD, 5);
-        await toCamelot();
+        if (!there) {
+            await depositAll();
+            await takeId(clue.id);
+            if (t.box && sdk.getBankItems().some(i => i.id === t.box)) await takeId(t.box);
+            if (t.tele) { await take(/^law rune$/i, 2); await take(/^air rune$/i, 8); await take(TELES[t.tele].rune, 1); }
+            await take(FOOD, 5);
+            if (t.tele) { await bot.closeBank(); await teleport(t.tele); } else await toCamelot();
+        }
         if (t.stronghold && !inStronghold(here())) await gnomeGate(true);
         let before = counts();
         if (!t.box || !held(t.box)) await talkTo(t.npc, t.at, t.who);
@@ -297,9 +382,59 @@ const main = () => runScript(async ({ bot, sdk }) => {
         if (held(clue.id)) throw new Error(`${t.who} did not take the clue`);
         await settle(clue.id, before);
         if (inStronghold(here())) await gnomeGate(false);
+        if (t.tele || t.west) await teleport('camelot');
         await go(BANK, 'Ardougne bank', 4);
         await openBank(); await depositAll(); await bot.closeBank();
         console.log('done: talked');
+    }
+    async function teleport(to: keyof typeof TELES) {
+        const t = TELES[to];
+        for (let i = 0; i < 6 && !near(t, 15); i++) { await sdk.sendClickComponent(t.spell); await sdk.waitForCondition(() => near(t, 15), 5_000).catch(() => {}); }
+        if (!near(t, 15)) throw new Error(`the teleport failed: ${h.messages().slice(-2).join(' ')}`);
+    }
+    async function fence(north: boolean) {
+        const over = () => here().z >= FENCE.north.z === north;
+        await go(north ? FENCE.south : FENCE.north, 'the fence', north ? 0 : 1);   // inside, the fence's own tile can't be stood on
+        for (let i = 0; i < 5 && !over(); i++) {
+            const f = (await sdk.scanNearbyLocs(4)).find(l => l.x === FENCE.north.x && l.z === FENCE.north.z && l.optionsWithIndex.some(o => /climb/i.test(o.text)));
+            if (f) await bot.interactLoc(f, /climb/i);
+            await sdk.waitForCondition(over, 5_000).catch(() => {});
+        }
+        if (!over()) throw new Error(`stuck: the fence at ${h.pos()}: ${h.messages().slice(-2).join(' ')}`);
+        await sdk.waitForTicks(2);
+    }
+    async function search() {
+        await openBank();
+        const clue = everything().find(i => SEARCHES[i.id]);
+        if (!clue) throw new Error('no clue that wants a crate searched');
+        const s = SEARCHES[clue.id]!;
+        await depositAll(); await takeId(clue.id);
+        if (s.tele) { await take(/^law rune$/i, 1); await take(/^air rune$/i, 3); await take(TELES[s.tele].rune, 1); }
+        await take(FOOD, 5);
+        if (s.tele) { await bot.closeBank(); await teleport(s.tele); } else await toCamelot();
+        if (inYard(s.at)) await fence(true);
+        await go(s.at, 'the crate', 0);
+        const before = counts();
+        for (let i = 0; i < 4 && held(clue.id); i++) {
+            const c = (await sdk.scanNearbyLocs(4)).find(l => l.x === s.crate.x && l.z === s.crate.z && l.optionsWithIndex.some(o => /search/i.test(o.text)));
+            if (c) await bot.interactLoc(c, /search/i);
+            await sdk.waitForCondition(() => !held(clue.id), 6_000).catch(() => {});
+        }
+        if (held(clue.id)) { await h.scan('crate'); throw new Error(`nothing in the crate: ${h.messages().slice(-2).join(' ')}`); }
+        await settle(clue.id, before);
+        await openBank(); await depositAll(); await bot.closeBank();
+        console.log('done: searched');
+    }
+    async function duelDig(clue: number) {
+        await depositAll();
+        for (const id of [clue, ...DIGS[clue]!.tools]) await takeId(id);
+        await take(/^coins$/i, 100);
+        await bot.closeBank();
+        await go(LOBBY, 'the arena lobby');
+        await startDuel(sdk, process.env.MATE ?? 'samherb', true);
+        try { await digUp(clue); } finally { await forfeit(sdk, h); }
+        await openBank(); await depositAll(); await bot.closeBank();
+        console.log('done: casket, out of the duel');
     }
     async function tools() {
         await openBank();
@@ -346,7 +481,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
         if (clue !== null) for (const id of [clue, ...DIGS[clue]!.tools]) await takeId(id);
         const tele = clue !== null && DIGS[clue]!.tele;
         if (!lever) { await take(/^law rune$/i, 2); await take(/^air rune$/i, 10); if (tele) await take(TELES[tele].rune, 1); else await take(/^coins$/i, 100); }
-        await take(POT, lever ? 2 : 3); await take(ANTI, lever ? 1 : 2); await take(STR, 1); await take(FOOD, 12);
+        await take(POT, lever ? 2 : 3); await take(ANTI, lever ? 1 : 2); if (sdk.getBankItems().some(i => STR.test(i.name))) await take(STR, 1); await take(FOOD, 12);
         await bot.closeBank();
         const why = notReady(sdk.getEquipment(), pack(), clue === null);
         if (why) throw new Error(why);
@@ -374,10 +509,10 @@ const main = () => runScript(async ({ bot, sdk }) => {
         const d = DIGS[clue]!, wizard = () => sdk.getNearbyNpcs().find(n => n.id === d.guardian && n.hp !== 0 && n.distance <= 10), shielded = () => sdk.isPrayerActive(d.shield);
         for (let i = 0; i < 5; i++) {
             check();
-            praying = !d.tele; await tend();
+            praying = !d.tele && !d.duel || !!d.guardian; await tend();
             const w = wizard();
             if (w) { await kill(w, d.guardian!); continue; }
-            await go(d, 'the spot', 1);
+            await go(d.stand ?? d, 'the spot', d.stand ? 0 : 1);
             await h.chat();
             while (praying && prayer() < 60 && await drink(POT)) await sdk.waitForTicks(2);
             for (let n = 0; n < 4 && praying && !shielded(); n++) { await tend(); await sdk.waitForTicks(1); }
@@ -392,11 +527,11 @@ const main = () => runScript(async ({ bot, sdk }) => {
     }
     /** Out of the Wilderness, or off the ogres' island, and into the bank. `why` he's leaving goes into the error if he doesn't make it. */
     async function home(route: Pt[] | undefined, why: string) {
-        const away = () => deep() || ogres() || !route && tiles(here(), CAMELOT) > 250;
+        const stillOut = () => deep() || away() || !route && tiles(here(), CAMELOT) > 250;
         // Whatever goes wrong on the way out, keep trying: standing still out there is worse.
-        for (let i = 0; i < 5 && away() && !dead(); i++) await out(route).catch(e => console.log(`way out: ${(e as Error).message}`));
+        for (let i = 0; i < 5 && stillOut() && !dead(); i++) await out(route).catch(e => console.log(`way out: ${(e as Error).message}`));
         if (dead()) throw new Error(`DIED (${why})`);
-        if (away()) throw new Error(`STILL OUT THERE at ${h.pos()}: run any step again to bring him home`);
+        if (stillOut()) throw new Error(`STILL OUT THERE at ${h.pos()}: run any step again to bring him home`);
         if (route) await go(BANK, 'Ardougne bank', 4); else await go(OGRES.seers, "Seers' bank", 3);
         await openBank(); await depositAll(); await bot.closeBank();
     }
@@ -414,11 +549,10 @@ const main = () => runScript(async ({ bot, sdk }) => {
                     await go(WEB_SOUTH, 'the web', 1); await web(true);
                     for (const p of route) await go(p, 'the route');
                 } else if (clue !== null && DIGS[clue]!.tele) {
-                    const t = TELES[DIGS[clue]!.tele!];
-                    for (let i = 0; i < 6 && !near(t, 15); i++) { await sdk.sendClickComponent(t.spell); await sdk.waitForCondition(() => near(t, 15), 5_000).catch(() => {}); }
-                    if (!near(t, 15)) throw new Error(`the teleport failed: ${h.messages().slice(-2).join(' ')}`);
-                    await go(DIGS[clue]!, 'the spot', 1);
-                } else { await go(OGRES.gateOut, 'the city gate', 2); praying = true; await city.toIsland(); }
+                    await teleport(DIGS[clue]!.tele!);
+                    if (DIGS[clue]!.sewer) await toGiants(DIGS[clue]!.stand!); else await go(DIGS[clue]!.stand ?? DIGS[clue]!, 'the spot', 1);
+                } else if (clue !== null && DIGS[clue]!.isle) await toIsle(DIGS[clue]!);
+                else { await go(OGRES.gateOut, 'the city gate', 2); praying = true; await city.toIsland(); }
                 console.log(`there: ${h.pos()} hp ${me().hp} food ${h.count(FOOD)}`);
                 if (clue !== null) { await digUp(clue); why = 'casket'; }
             } catch (e) { why = (e as Error).message; console.log(`turning back: ${why} | hp ${me().hp} food ${h.count(FOOD)} at ${h.pos()}`); }
@@ -464,7 +598,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
     }
 
     await bot.closeInterface();
-    if (ogres()) { shield = 'protect_from_melee'; praying = true; await home(undefined, 'left there by an earlier run'); console.log(`failed: ${STEP} not run, but he is home from the ogres`); }
+    if (away()) { shield = 'protect_from_melee'; praying = true; await home(undefined, 'left there by an earlier run'); console.log(`failed: ${STEP} not run, but he is home`); }
     else if (deep()) { praying = true; await home(routeFrom(here()), 'left there by an earlier run'); console.log(`failed: ${STEP} not run, but he is home from the Wilderness`); }
     else if (STEP === 'status') { await openBank(); report(everything()); await bot.closeBank(); }
     else if (STEP === 'tools') await tools();
@@ -475,9 +609,10 @@ const main = () => runScript(async ({ bot, sdk }) => {
         report(have);
         if (next !== 'dig') throw new Error(`not digging: ${next}`);
         const clue = have.find(isClue)!.id;
-        await trip(clue, DIGS[clue]!.route);
+        if (DIGS[clue]!.duel) await duelDig(clue); else await trip(clue, DIGS[clue]!.route);
     }
     else if (STEP === 'talk') await talk();
+    else if (STEP === 'search') await search();
     else if (STEP === 'open') await open();
     else throw new Error(`no step ${STEP}`);
 }, { timeout: 40 * 60_000 });
