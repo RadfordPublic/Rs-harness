@@ -30,6 +30,7 @@ export function helpers(bot: BotActions, sdk: BotSDK) {
             await sdk.waitForCondition(s => (s.player.worldX >= 3268) !== inside, 10_000).catch(() => {});
         }
         if ((me().worldX >= 3268) === inside) throw new Error(`toll gate: still ${inside ? 'in' : 'outside'} Al Kharid (coins ${count(/^coins$/i)})`);
+        if (inside) await bot.walkTo(3264, 3228, 0);   // right at the gate, the pathfinder's way to Varrock leads back through it
         console.log(`through the toll gate: ${pos()}`);
     }
 
