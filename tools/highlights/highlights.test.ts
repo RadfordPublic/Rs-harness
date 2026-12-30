@@ -5,7 +5,7 @@ import { demons, teamKills } from './kills';
 import { NEWS, raceResult } from './news';
 import { PERSONAS } from './personas';
 import { leak } from './public';
-import { decode, level, RARE, type Bot } from './save';
+import { decode, level, questList, RARE, type Bot } from './save';
 
 // bun test ./tools/highlights
 const bot = (o: Partial<Bot> = {}): Bot => ({ xp: { Slayer: 0 }, levels: { Slayer: 1 }, quests: [], rares: {}, coins: 0, counts: {}, ...o });
@@ -51,4 +51,10 @@ test('every update has a known author, a real date and its own link', () => {
 test('nothing private goes online', () => {
     for (const bad of ['PASSWORD=x', 'http://localhost:3000', 'C:\\Users', 'me@example.com']) expect(leak(bad)).toBeTruthy();
     expect(leak('Samherb, https://youtu.be/x, @media(max-width:9px)')).toBeUndefined();
+});
+
+test('all 69 quests are counted, and none is done on a new character', () => {
+    const quests = questList();
+    expect(new Set(quests.map(q => q.name)).size).toBe(69);
+    expect(quests.filter(q => q.isDone(new Map()))).toEqual([]);
 });

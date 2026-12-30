@@ -132,6 +132,8 @@ export function questing(bot: BotActions, sdk: BotSDK) {
         if (off().some(id => !held(id)) && !(await bot.openBank()).success) throw new Error(`the bank won't open at ${h.pos()}`);
         const PLATE = 1127, CHAIN = 1113;   // a rune platebody only goes on after Dragon Slayer
         if (off().includes(PLATE) && !sdk.getBankItems().some(i => i.id === PLATE) && !held(PLATE)) ids = ids.map(id => id === PLATE ? CHAIN : id);
+        const RUNE_HELM = 1163, ADAMANT_HELM = 1161;
+        if (off().includes(RUNE_HELM) && !sdk.getBankItems().some(i => i.id === RUNE_HELM) && !held(RUNE_HELM)) ids = ids.map(id => id === RUNE_HELM ? ADAMANT_HELM : id);
         for (const id of off()) if (!held(id)) await take(id, 1);
         await bot.closeBank();   // nothing can be put on while it is open
         for (const id of off()) await bot.equipItem(slot(id)!);

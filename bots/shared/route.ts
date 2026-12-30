@@ -36,3 +36,18 @@ export function router(crossings: Crossing[], open: (s: Spot) => boolean) {
         return null;
     };
 }
+
+/** The shortest walk (without diagonals) to any of the goals that stays off `shut` tiles, for npcs that can't be walked through; null when they have it closed off. */
+export function around(from: Spot, goals: Spot[], shut: (s: Spot) => boolean): Spot[] | null {
+    initPathfinding();
+    const back = new Map<string, Spot | null>([[key(from), null]]), queue = [from], want = new Set(goals.map(key));
+    for (const s of queue) {
+        if (want.has(key(s))) { const path: Spot[] = []; for (let c: Spot = s, b = back.get(key(c)); b; c = b, b = back.get(key(c))) path.unshift(c); return path; }
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+            const n = spot(s.x + dx, s.z + dz, s.l);
+            if (back.has(key(n)) || shut(n) || Math.max(Math.abs(n.x - from.x), Math.abs(n.z - from.z)) > 20 || !canTravel(s.l, s.x, s.z, dx, dz, 1, 0, CollisionType.NORMAL)) continue;
+            back.set(key(n), s); queue.push(n);
+        }
+    }
+    return null;
+}

@@ -49,10 +49,11 @@ function place(group: number[], cells: number[], locked: Set<number>): number[] 
 
 /** Undefined without shared/puzzle_client.ts as the game client, null while no puzzle is open. */
 export const puzzleBoard = (sdk: BotSDK) => (sdk.getState() as unknown as { puzzle?: number[] | null }).puzzle;
-/** Slides the puzzle that `open` brings up into place. No bot.* calls while it's open: they shut the window. The board stays as it was, unless he logs out. */
-export async function play(sdk: BotSDK, component: number, open: () => Promise<unknown>) {
+/** Slides the puzzle that `open` brings up into place. No bot.* calls while it's open: they shut the window. `done` is for a puzzle that shuts itself on the last piece and leaves the old board showing. The board stays as it was, unless he logs out. */
+export async function play(sdk: BotSDK, component: number, open: () => Promise<unknown>, done = () => false) {
     const board = () => puzzleBoard(sdk), ready = () => new Set(board()).size === 25, t0 = Date.now();
     for (let i = 0, sent = 0; i < 12; i++) {
+        if (done()) { console.log(`puzzle solved: ${sent} moves in ${Math.round((Date.now() - t0) / 1000)}s`); return; }
         if (!ready()) { await open(); await sdk.waitForCondition(ready, 5_000).catch(() => {}); continue; }
         const moves = solve(board()!);
         if (!moves.length) { console.log(`puzzle solved: ${sent} moves in ${Math.round((Date.now() - t0) / 1000)}s`); return; }

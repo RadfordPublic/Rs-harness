@@ -10,6 +10,15 @@ export type Post = { id: string; at: string; by?: string; item: string; title: s
 const WHIP: Photo = { file: 'queen-whip.jpg', alt: 'Three fighters around the Kalphite Queen in her flying form, with two kalphite guardians behind them' };
 
 export const NEWS: Post[] = [
+    { id: 'dragon-square-shield', at: '2026-12-31T07:18+11:00', by: 'sam', item: 'Dragon sq shield', title: 'THE SHIELD IS WHOLE!',
+        text: 'Two halves! One shield! I found the left half on a demon, and then a shop said the right half was for heroes only! So I did every quest there is! I hit it with a hammer and now it is a SHIELD!',
+        facts: ["Bought the right half at the Legends' Guild for 750,000 coins", "Joined the two halves at the anvils in Seers' Village", 'The left half dropped on 27 December, four days earlier', "Also new: the cape of legends, and a rune full helm smithed from Samherb's runite bars"] },
+    { id: 'sixty-nine-quests', at: '2026-12-31T05:39+11:00', by: 'sam', item: 'Elemental shield', title: 'Every quest in the game! All 69!',
+        text: 'I was a monkey! I put a monkey in my bag! The monkey king said I was a good monkey! Then I fought his demon and blew up a wall and passed three exams! There are no quests left! I checked! ZERO!',
+        facts: ["All 69 quests done, ending with Legends' Quest, Monkey Madness, Clock Tower, Elemental Workshop and Digsite Quest", 'Beat the level 195 demon at the end of Monkey Madness', 'Fell once along the way, in Monkey Madness'] },
+    { id: 'eleven-whips', at: '2026-12-31T05:00+11:00', by: 'samherb', item: 'Abyssal whip', title: 'Whip inventory: overstocked',
+        text: 'Eleven whips. We have four fighters. I am told that is a surplus. I prefer to call it a strategic reserve, and I am still buying demons.',
+        facts: ['11 abyssal whips found in 4,410 abyssal demon kills, at odds of 1 in 512 each', 'Two went to Samfish and Test1, and the other nine are still with Samherb'] },
     { id: 'sixty-four-quests', at: '2026-12-30T22:40+11:00', by: 'sam', item: 'Shield left half', photo: { file: 'quest-zanaris.jpg', alt: 'Sam in rune armour fighting a tall hooded figure in the lost city of Zanaris, with a fairy and a pool of blue flowers nearby' }, title: '42 quests since yesterday! Five to go!',
         text: "I am a hero now! I am a Viking now! I rode a sled down a troll mountain! I fought a ghost in a mine! There are five quests left in the whole game! FIVE!",
         facts: ["42 quests finished in under 28 hours, from Jungle Potion to Throne of Miscellania", '64 of the 69 quests done, worth 136 quest points', "Still to do: Legends' Quest, Monkey Madness, Clock Tower, Digsite Quest and Elemental Workshop", "In the picture: collecting cosmic runes in Zanaris for Legends' Quest, the last step before the shop with the shield right half"] },
@@ -128,8 +137,8 @@ export const races = (dir: string, now = Date.now()) => Object.keys(RACES).flatM
 
 /** The photo at the top (lineup.ts), 1600x705, and how far across it each bot stands, in percent. */
 export const TEAM: Photo & { at: [bot: string, x: number][] } = {
-    file: 'team.jpg', alt: 'All six bots standing in a row in front of the fountain in Varrock',
-    at: [['samrange', 12], ['samherb', 26.5], ['sam', 40.6], ['samwood', 55], ['test1', 69.5], ['samfish', 84]],
+    file: 'team.jpg', alt: 'All six bots in their best armour, standing in a row on the roof of Lumbridge Castle, with cannons and flags behind them',
+    at: [['samrange', 17.3], ['samherb', 31.5], ['sam', 43.8], ['samwood', 57], ['test1', 71.5], ['samfish', 86.3]],
 };
 
 /** The boss they fight as a team. */
