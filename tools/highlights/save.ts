@@ -15,14 +15,19 @@ export type Slot = [slot: number, item: number, count: number];
 
 const varpIds = () => new Map([...readFileSync(`${SERVER}/content/pack/varp.pack`, 'utf8').matchAll(/^(\d+)=(.+?)\r?$/gm)].map(m => [m[2]!, Number(m[1])]));
 
+/** Every quest and how to tell it is done: some counters are a few bits of a shared one. */
 function questList() {
     const ids = varpIds();
-    const text = (f: string) => readFileSync(`${SCRIPTS}/${f}`, 'utf8');
-    const consts = new Map([...text('general/configs/quest.constant').matchAll(/^\^(\w+) = (\d+)/gm)].map(m => [m[1]!, Number(m[2])]));
+    const text = (f: string) => readFileSync(`${SCRIPTS}/${f}`, 'utf8'), all = (glob: string) => [...new Bun.Glob(glob).scanSync(SCRIPTS)].map(text).join('\n');
+    const consts = new Map([...`${all('quests/**/*.constant')}\n${text('general/configs/quest.constant')}`.matchAll(/^\^(\w+) = (\d+)/gm)].map(m => [m[1]!, Number(m[2])]));
+    const bits = new Map([...all('quests/**/*.varbit').matchAll(/^\[(\w+)\]\r?\nbasevar=(\w+)\r?\nstartbit=(\d+)\r?\nendbit=(\d+)/gm)].map(m => [m[1]!, { base: m[2]!, from: Number(m[3]), to: Number(m[4]) }]));
     const names = new Map([...text('player/interfaces/questlist.if').matchAll(/^\[(\w+)\]\r?\n(?:(?!\[).*\r?\n)*?text=(.+?)\r?$/gm)].map(m => [m[1]!, m[2]!]));
-    return [...text('general/scripts/quests.rs2').matchAll(/send_quest_progress_colour\(questlist:(\w+), %(\w+), \^(\w+)\)/g)]
-        .map(m => ({ name: names.get(m[1]!) ?? m[1]!, varp: ids.get(m[2]!), done: consts.get(m[3]!) }))
-        .filter((q): q is { name: string; varp: number; done: number } => q.varp !== undefined && !!q.done);
+    return [...text('general/scripts/quests.rs2').matchAll(/send_quest_progress_colour\(questlist:(\w+), %(\w+), \^(\w+)\)/g)].flatMap(m => {
+        const bit = bits.get(m[2]!), varp = ids.get(bit?.base ?? m[2]!), done = consts.get(m[3]!);
+        if (varp === undefined || !done) return [];
+        const progress = (v: number) => (bit ? (v >>> bit.from) & (2 ** (bit.to - bit.from + 1) - 1) : v);
+        return [{ name: names.get(m[1]!) ?? m[1]!, isDone: (vars: Map<number, number>) => progress(vars.get(varp) ?? 0) >= done }];
+    });
 }
 
 /** What the game says each item is worth: 1 where it says nothing, as for coins. */
@@ -92,7 +97,7 @@ export function readBots(others: string[] = []): Record<string, Bot> {
         const s = decode(Buffer.from(save));
         // Anything it ever bid for on the exchange may be bought, so it isn't a find.
         const bought = new Set(db.query<{ item: number }, [string]>("SELECT DISTINCT item FROM offers WHERE side='buy' AND owner=?").all(owner).map(o => o.item));
-        const bot: Bot = { xp: {}, levels: {}, quests: quests.filter(q => (s.vars.get(q.varp) ?? 0) >= q.done).map(q => q.name), rares: {}, coins: 0, counts: Object.fromEntries(kills.filter(k => k.bot === owner).map(k => [k.monster, k.kills])), bank: s.bank, inv: s.inv, worn: s.worn };
+        const bot: Bot = { xp: {}, levels: {}, quests: quests.filter(q => q.isDone(s.vars)).map(q => q.name), rares: {}, coins: 0, counts: Object.fromEntries(kills.filter(k => k.bot === owner).map(k => [k.monster, k.kills])), bank: s.bank, inv: s.inv, worn: s.worn };
         SKILLS.forEach((n, i) => { if (n) { bot.xp[n] = Math.floor(s.stats[i]! / 10); bot.levels[n] = level(s.stats[i]!); } });
         for (const [id, n] of s.items) {
             const name = names.get(id) ?? '';

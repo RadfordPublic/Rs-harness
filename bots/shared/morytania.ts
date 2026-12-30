@@ -53,5 +53,23 @@ export function morytania(bot: BotActions, sdk: BotSDK) {
         }
         await sdk.waitForTicks(2);
     }
-    return { gate, cross, there, below };
+    /** Makes the rotting logs in the swamp bloom, and picks until he holds `n` mushrooms. They wither after 15 seconds. */
+    async function mushrooms(n: number, item: number, op: number) {
+        const fungi = () => sdk.getInventory().filter(i => i.id === 2970).length, prayer = () => sdk.getSkill('Prayer')!.level;   // the blessed sickle takes up to 6 points a go
+        const spot = () => bot.walkTo(3413, 3360, 0), ripe = async () => (await sdk.scanNearbyLocs(4)).filter(l => l.id === 3509).sort((a, b) => a.distance - b.distance)[0];
+        await h.walk({ x: 3413, z: 3360 }, 'the rotting logs', 0);
+        for (let i = 0; i < 25 && fungi() < n; i++) {
+            for (let r; (r = sdk.getInventory().find(x => x.id === 2959));) { await sdk.sendDropItem(r.slot); await sdk.waitForTicks(2); }   // the ghasts rot his food, and that fills the pack
+            let l = await ripe();
+            if (!l) {
+                await spot(); const s = sdk.getInventory().find(x => x.id === item), pot = sdk.findInventoryItem(/^prayer potion/i);
+                if (!s) throw new Error(`nothing to make the logs bloom with: ${h.messages().slice(-2).join(' ')}`);
+                if (item === 2963 && prayer() < 6 && pot) { await sdk.sendUseItem(pot.slot, 1); await sdk.waitForTicks(3); }
+                await sdk.sendUseItem(s.slot, op); await sdk.waitForTicks(4); l = await ripe();
+            }
+            if (l) { const had = fungi(); await sdk.sendInteractLoc(l.x, l.z, l.id, 2); await sdk.waitForCondition(() => fungi() > had, 5_000).catch(() => {}); }
+        }
+        if (fungi() < n) throw new Error(`only ${fungi()} mushrooms: ${h.messages().slice(-2).join(' ')}`);
+    }
+    return { gate, cross, there, below, mushrooms };
 }

@@ -1,10 +1,17 @@
 // Shared helpers for test1's quest and skilling scripts.
 import type { BotActions } from '../../sdk/actions';
 import type { BotSDK } from '../../sdk';
+import { findLongPath } from '../../sdk/pathfinding';
 
 export type Pt = { x: number; z: number };
 /** Past Shantay's gate (3302, 3116), with the strip outside Al Kharid's south-west wall. The zones are in desert_heat_zones.dbrow. */
-export const inDesert = (p: Pt) => p.x >= 3200 && p.x < 3392 && p.z >= 2944 && p.z < (p.x < 3295 ? 3136 : 3117);
+export const inDesert = (p: Pt) => p.x >= 3136 && p.x < 3392 && p.z >= 2944 && p.z < (p.x < 3295 ? 3136 : p.x > 3304 && p.x < 3310 ? 3118 : 3117);
+
+/** The point at most `most` tiles from `a` on the straight line to `b`. */
+export function shorten(a: Pt, b: Pt, most: number): Pt {
+    const k = Math.min(1, most / Math.max(1, Math.abs(b.x - a.x), Math.abs(b.z - a.z)));
+    return { x: a.x + Math.round((b.x - a.x) * k), z: a.z + Math.round((b.z - a.z) * k) };
+}
 
 export function helpers(bot: BotActions, sdk: BotSDK) {
     const pos = () => { const p = sdk.getState()!.player; return `(${p.worldX}, ${p.worldZ}, L${p.level})`; };
@@ -15,7 +22,7 @@ export function helpers(bot: BotActions, sdk: BotSDK) {
 
     // Al Kharid sits behind the toll gate (3268, 3227/3228). The pathfinder won't pay the 10gp,
     // so any walk that crosses it goes to the gate, opens it and says yes first.
-    const inKharid = (p: Pt) => p.x >= 3268 && p.z >= 3110 && p.z <= 3330 && !inDesert(p);
+    const inKharid = (p: Pt) => p.x >= 3268 && p.x < 3400 && p.z >= 3110 && p.z <= 3330 && !inDesert(p);
     async function crossGate() {
         const me = () => sdk.getState()!.player;
         const inside = inKharid({ x: me().worldX, z: me().worldZ });
@@ -37,7 +44,24 @@ export function helpers(bot: BotActions, sdk: BotSDK) {
     async function walk(t: Pt, label: string, tolerance = 3) {
         const p = sdk.getState()!.player;
         if (p.level === 0 && inKharid({ x: p.worldX, z: p.worldZ }) !== inKharid(t)) await crossGate();
-        const r = await bot.walkTo(t.x, t.z, tolerance);
+        let r = await bot.walkTo(t.x, t.z, tolerance);
+        for (let i = 0; i < 6 && !r.success; i++) {
+            // The client turns down a click too far off; walkTo then wanders to the nearest door and repeats it. Shorter steps, with the bends each costing one, get him past that stretch.
+            let moved = false;
+            for (let n = 0; n < 10; n++) {
+                const { worldX: x, worldZ: z, level } = sdk.getState()!.player, next = findLongPath(level, x, z, t.x, t.z, 3000)[0];
+                if (!next) break;
+                const at = shorten({ x, z }, next, 12);
+                await sdk.sendWalk(at.x, at.z);
+                await sdk.waitForCondition(s => s.player.worldX === at.x && s.player.worldZ === at.z, 6_000).catch(() => {});
+                const p = sdk.getState()!.player;
+                if (p.worldX === x && p.worldZ === z) break;
+                moved = true;
+                if (Math.max(Math.abs(p.worldX - t.x), Math.abs(p.worldZ - t.z)) <= tolerance) break;
+            }
+            if (!moved) break;
+            r = await bot.walkTo(t.x, t.z, tolerance);
+        }
         console.log(`walk ${label}: ${r.success ? 'ok' : r.message} now ${pos()}`);
         return r.success;
     }
@@ -64,7 +88,12 @@ export function helpers(bot: BotActions, sdk: BotSDK) {
     }
 
     async function talk(npc: RegExp, prefer: RegExp[] = []) {
-        const r = await bot.talkTo(npc);
+        let r = await bot.talkTo(npc);
+        const n = r.success ? null : sdk.findNearbyNpc(npc);
+        if (n && !n.reachable) {   // a shut door between them: walk right up to them, which opens it
+            await walk({ x: n.x, z: n.z }, `up to ${n.name}`, 1);
+            r = await bot.talkTo(npc);
+        }
         console.log(`talk ${npc}: ${r.success ? 'ok' : r.message}`);
         // talkTo can give up just before a slow dialog opens, so give it a few more ticks.
         const opened = r.success || await sdk.waitForCondition(s => s.dialog.isOpen, 3_000).then(() => true, () => false);

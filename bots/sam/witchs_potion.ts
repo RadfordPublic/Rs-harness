@@ -2,15 +2,16 @@ import { runScript } from '../../sdk/runner';
 import { helpers } from '../shared/lib';
 
 // Witch's Potion. Run all, or one step with STEP=<name>:
-//   bank | newt | start | onion | rat | burn | finish | scan
+//   bank | beef | newt | start | onion | rat | burn | finish | scan
 // Hetty, quest_hetty, drop tables/rat.rs2 (tail only drops once the quest is started).
 const STEP = process.env.STEP ?? 'all';
 
 const BANK = { x: 3092, z: 3243 };         // Draynor
 const BETTY = { x: 3013, z: 3258 };        // Port Sarim magic shop
+const COWS = { x: 3253, z: 3284 };         // Lumbridge
 const HETTY = { x: 2968, z: 3205 };        // Rimmington
 const ONION = { x: 2946, z: 3249 };
-const RATS = { x: 2930, z: 3247 };
+const RATS = { x: 2957, z: 3203 };        // west of Hetty's house
 const RANGE = { x: 2970, z: 3208 };        // in Hetty's house
 
 const CHOICES = [/in search of a quest/i, /improve my magic/i, /yes i'd like to improve my magic/i, /yes i have everything/i];
@@ -34,6 +35,20 @@ await runScript(async ({ bot, sdk }) => {
             if (beef > 0) console.log('beef:', (await bot.withdrawItem(/^raw beef$/i, beef)).success);
             await bot.closeBank();
             console.log('coins', h.count(/^coins$/i), 'beef', h.count(/^raw beef$/i));
+        },
+
+        async beef() {
+            if (h.has(/burnt meat|raw beef|cooked meat/i)) return;
+            await h.walk(COWS, 'cows');
+            for (let i = 0; i < 8 && !h.has(/^raw beef$/i); i++) {
+                const beef = sdk.findGroundItem(/^raw beef$/i);
+                if (beef) { await bot.pickupItem(beef); continue; }
+                const cow = sdk.findNearbyNpc(/^cow$/i, { reachable: true });
+                if (!cow) { await sdk.waitForTicks(10); continue; }
+                await bot.attack(cow);
+                await sdk.waitForCondition(s => s.groundItems.some(g => /^raw beef$/i.test(g.name)), 20_000).catch(() => {});
+            }
+            console.log('beef from the cows:', h.has(/^raw beef$/i));
         },
 
         async newt() {
@@ -76,14 +91,14 @@ await runScript(async ({ bot, sdk }) => {
             await h.walk(RANGE, 'range', 1);
             const range = sdk.findNearbyLoc(/^range$/i);
             if (!range) { await h.scan('no range'); return; }
-            // Cooking 30 still burns beef now and then; cook until one burns.
-            while (!h.has(/burnt meat/i) && h.has(/^raw beef$/i)) {
-                const n = h.count(/^raw beef$/i);
-                await bot.useItemOnLoc(/^raw beef$/i, range);
+            // Cooked meat burns when it is cooked again, however good the cook.
+            for (let i = 0; i < 10 && !h.has(/burnt meat/i) && h.has(/^(raw beef|cooked meat)$/i); i++) {
+                const meat = h.has(/^cooked meat$/i) ? /^cooked meat$/i : /^raw beef$/i, n = h.count(meat);
+                await bot.useItemOnLoc(meat, range);
                 // A "how many" dialog may open; take the single option, else it cooks one.
                 await sdk.waitForTicks(2);
                 if (sdk.getState()!.dialog.isOpen) await sdk.clickDialogByText(/^cook$|1|one/i).catch(() => sdk.sendClickDialog(0));
-                await sdk.waitForCondition(() => h.count(/^raw beef$/i) < n, 6_000).catch(() => {});
+                await sdk.waitForCondition(() => h.count(meat) < n, 6_000).catch(() => {});
             }
             console.log('burnt meat:', h.has(/burnt meat/i), 'cooked', h.count(/^cooked meat$/i));
         },
@@ -105,7 +120,7 @@ await runScript(async ({ bot, sdk }) => {
         },
     };
 
-    const order = STEP === 'all' ? ['bank', 'newt', 'start', 'onion', 'rat', 'burn', 'finish'] : [STEP];
+    const order = STEP === 'all' ? ['bank', 'beef', 'newt', 'start', 'onion', 'rat', 'burn', 'finish'] : [STEP];
     for (const s of order) { console.log(`=== ${s} ===`); await steps[s](); }
     console.log('Inventory:', sdk.getInventory().map(i => `${i.name}${i.count > 1 ? ' x' + i.count : ''}`).join(', '), '| at', h.pos());
 }, { timeout: 20 * 60_000 });

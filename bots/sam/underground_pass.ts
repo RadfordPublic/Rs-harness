@@ -206,7 +206,8 @@ export function passing(bot: BotActions, sdk: BotSDK, route: (from: Spot, to: Sp
         await go(from, 'the city gate', 1);
         await use(LOC.cityGate, 'the city gate', () => from === AT.gateEast ? me().worldX <= 2556 : me().worldX >= 2559);
     }
-    async function pack() {
+    /** `extra` is [id, amount, must]; food makes way for it. */
+    async function pack(extra: [number, number, boolean?][] = []) {
         await cityGate(AT.bank, AT.gateWest);
         await go(AT.bank, 'the bank', 3);
         await strip();
@@ -217,7 +218,8 @@ export function passing(bot: BotActions, sdk: BotSDK, route: (from: Spot, to: Sp
         if (!sdk.getEquipment().some(e => /sword/i.test(e.name)) || !sdk.getEquipment().some(e => /platebody/i.test(e.name))) throw new Error('not dressed for the Pass');
         if (!(await bot.openBank()).success) throw new Error("the bank won't open");
         for (const it of [...sdk.getInventory()]) await bot.depositItem(it, -1);
-        await take(BOWS.find(id => sdk.getBankItems().some(i => i.id === id)) ?? ITEM.bow, 1); await take(ITEM.arrow, 5); await take(ITEM.tinder, 1); await take(ITEM.spade, 1, false); await take(ITEM.rope, 1, false); await take(ITEM.coins, 200); await take(ITEM.law, 2); await take(ITEM.air, 10); await take(ITEM.shark, 18);
+        await take(BOWS.find(id => sdk.getBankItems().some(i => i.id === id)) ?? ITEM.bow, 1); await take(ITEM.arrow, 5); await take(ITEM.tinder, 1); await take(ITEM.spade, 1, false); await take(ITEM.rope, 1, false); await take(ITEM.coins, 200); await take(ITEM.law, 2); await take(ITEM.air, 10); for (const [id, n, must] of extra) await take(id, n, must ?? true);
+        await take(ITEM.shark, 18 - extra.reduce((a, [, n]) => a + n, 0));
         await bot.closeBank();
         if (!held(ITEM.spade)) {
             await go(AT.spade, 'the spade', 0);   // inside a house

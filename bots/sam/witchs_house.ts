@@ -11,7 +11,7 @@ const STEP = process.env.STEP ?? 'all';
 const BOY = { x: 2928, z: 3455 };
 const POT = { x: 2900, z: 3474 };            // key under the flower pot
 const FRONT_DOOR = { x: 2901, z: 3473 };
-const CELLAR = { x: 2907, z: 3476 };         // ladder down; cellar ladder up is (2907, 9876)
+const CELLAR = { x: 2906, z: 3475 };         // inside, by the ladder down (2907, 3476); a tile past it is out in the garden; cellar ladder up is (2907, 9876)
 const MAGNET_CB = { x: 2898, z: 9873 };      // behind the shock gate (2902, 9873/9874)
 const MOUSE_HOLE = { x: 2903, z: 3466 };
 const BACK_DOOR = { x: 2901, z: 3465 };
@@ -23,6 +23,7 @@ const WYDIN = { x: 3014, z: 3205 };          // Port Sarim food store sells chee
 await runScript(async ({ bot, sdk }) => {
     const h = helpers(bot, sdk);
     const me = () => sdk.getState()!.player;
+    const shedKey = () => sdk.getInventory().find(i => i.id === 2411);   // plenty of other things are called Key
     const inCellar = () => me().worldZ > 9000;
     const witch = () => sdk.findNearbyNpc(/nora|witch/i);
     const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
@@ -41,8 +42,37 @@ await runScript(async ({ bot, sdk }) => {
         console.log('witch never moved away from', spot);
     }
 
+    /** Her beat is z=3463, x 2904 to 2930, and she sees 3 tiles, through every gap in the hedges. Out of view means the far end. */
+    async function witchAt(ok: (x: number) => boolean) {
+        for (let i = 0; i < 400; i++) { const w = witch(); if (!w || ok(w.x)) return; await sdk.waitForTicks(1); }
+        console.log('the witch never moved away');
+    }
+    /** The covered tiles of each lane, west to east: the only places to let her walk past. */
+    const SOUTH: [number, number][] = [[2903, 3460], [2908, 3460], [2916, 3460], [2924, 3460], [2930, 3460]], NORTH: [number, number][] = [[2912, 3466], [2920, 3466], [2927, 3466], [2932, 3466]];
+    /** Straight clicks: walkTo would open the doors he passes and step back through them. `wait`: go only while she is nowhere near the hop. */
+    async function lane(spots: [number, number][], wait = true) {
+        for (const [x, z] of spots) {
+            if (wait) await witchAt(w => w < Math.min(me().worldX, x) - 7 || w > Math.max(me().worldX, x) + 7);
+            for (let i = 0; i < 3 && !(me().worldX === x && me().worldZ === z); i++) { await sdk.sendWalk(x, z); await sdk.waitForCondition(s => s.player.worldX === x && s.player.worldZ === z, 6_000).catch(() => {}); }
+            if (me().worldX !== x || me().worldZ !== z) throw new Error(`the garden lane stopped at ${h.pos()}, short of ${x},${z}`);
+        }
+    }
+
+    /** Between the back door and the first covered stretch, while she is well away. */
+    async function backDoor(out: boolean) {
+        await witchAt(x => x >= 2916);
+        if (!out) await lane([[2901, 3460], [2901, 3465]], false);
+        const door = await locAt(BACK_DOOR.x, BACK_DOOR.z, /open/i);
+        if (door) await sdk.sendInteractLoc(door.x, door.z, door.id, 1);
+        await sdk.waitForCondition(s => (s.player.worldZ <= 3465) === out, 6_000).catch(() => {});
+        if ((me().worldZ <= 3465) !== out) throw new Error(`the back door stays shut: ${h.messages().slice(-2)}`);
+        if (out) await lane([[2901, 3460], [2903, 3460]], false);
+    }
+
     const steps: Record<string, () => Promise<void>> = {
         async scan() { await h.scan('here', 12); },
+
+        async start() { await h.walk(BOY, 'boy'); await h.talk(/^boy$/i, [/what's the matter/i, /see what I can do/i]); },
 
         async key() {
             if (h.has(/^door key$/i)) return;
@@ -62,7 +92,7 @@ await runScript(async ({ bot, sdk }) => {
                 const door = await locAt(FRONT_DOOR.x, FRONT_DOOR.z);
                 if (door) await bot.useItemOnLoc(/door key/i, door);
                 await sdk.waitForTicks(3);
-                await h.walk(CELLAR, 'cellar ladder', 1);
+                await h.walk(CELLAR, 'cellar ladder', 0);
                 await h.climb('down', /ladder/i);
             }
             const gate = (await sdk.scanNearbyLocs(8)).find(l => /^gate$/i.test(l.name) && l.x === 2902);
@@ -108,38 +138,27 @@ await runScript(async ({ bot, sdk }) => {
             await h.chat();
             console.log('magnet used:', !h.has(/^magnet$/i));
             // Straight through the back door before she wanders back.
-            await waitForWitch(BACK_DOOR, 6);
-            const door = await locAt(BACK_DOOR.x, BACK_DOOR.z);
-            if (door) await bot.interactLoc(door, /open/i);
-            await sdk.waitForTicks(3);
-            await h.chat();
-            console.log('back door:', h.messages().slice(-2), h.pos());
+            await backDoor(true);
         },
 
         async shedkey() {
-            if (h.has(/^key$/i)) return;
-            if (me().worldZ >= 3466) {   // still in the house
-                await h.walk({ x: 2901, z: 3466 }, 'back door', 0);
-                await waitForWitch(BACK_DOOR);
-                const door = await locAt(BACK_DOOR.x, BACK_DOOR.z);
-                if (door) await bot.interactLoc(door, /open/i);
-                await sdk.waitForTicks(3);
-            }
-            await waitForWitch(FOUNTAIN);
-            await h.walk(FOUNTAIN, 'fountain', 1);
+            if (!!shedKey()) return;
+            if (me().worldZ >= 3466) { await h.walk({ x: 2901, z: 3466 }, 'back door', 0); await backDoor(true); }
+            await lane(SOUTH); await witchAt(x => x <= 2916); await lane([[2933, 3466], [2932, 3466]], false);
+            await lane([...NORTH].reverse()); await lane([[2911, 3468]], false);
             const f = await locAt(FOUNTAIN.x, FOUNTAIN.z);
             const op = f?.optionsWithIndex.find(o => /check|search/i.test(o.text));
             if (f && op) await bot.interactLoc(f, new RegExp(op.text, 'i'));
             await sdk.waitForTicks(3);
             await h.chat();
-            console.log('shed key:', h.has(/^key$/i), h.pos());
+            console.log('shed key:', !!shedKey(), h.pos());
         },
 
         async shed() {
-            await waitForWitch(SHED_DOOR);
-            await h.walk({ x: 2933, z: 3463 }, 'shed door', 0);
+            await lane([[2912, 3466]], false); await lane(NORTH); await witchAt(x => x <= 2918);
+            await lane([[2933, 3463]], false);
             const door = await locAt(SHED_DOOR.x, SHED_DOOR.z);
-            if (door) await bot.useItemOnLoc(/^key$/i, door);
+            if (door) await bot.useItemOnLoc(shedKey()!, door);
             await sdk.waitForTicks(3);
             await h.chat();
             console.log('in shed?', h.pos());
@@ -164,29 +183,13 @@ await runScript(async ({ bot, sdk }) => {
 
         // After the shapeshifter is dead the witch can still take the ball, but the shed now opens
         // without the key and the ball can be picked up again. Re-enter through the house.
-        // Her patrol is the row z=3463 from x=2904 to x=2930 (witches_house.npc), and witch.rs2 only
-        // catches you when you're north or south of her within 3 tiles: on her own row you're safe.
-        // So: leave/enter the back door only while she's at the far end, travel along z=3463, and
-        // wait inside the shed until she's at the west end before coming out.
         async reball() {
-            const witchX = () => witch()?.x ?? -1;   // -1 = not in view
-            const waitWitch = async (ok: (x: number) => boolean, what: string) => {
-                for (let i = 0; i < 400 && !(witchX() > 0 && ok(witchX())); i++) { if (i % 25 === 0) console.log(`  witch x=${witchX()}`); await sdk.waitForTicks(1); }
-                console.log(`witch at x=${witchX()} (${what})`);
-            };
-            const rowWalk = async (x: number) => { await bot.walkTo(x, 3463, 0); console.log('row ->', h.pos()); };
             if (!h.has(/^ball$/i)) {
-                if (me().worldZ >= 3466 || me().worldX < 2900 || me().worldZ < 3459) {
-                    await h.walk({ x: 2901, z: 3474 }, 'front door', 0);
-                    const front = await locAt(FRONT_DOOR.x, FRONT_DOOR.z, /open/i);
-                    if (front) { await bot.useItemOnLoc(/door key/i, front); await sdk.waitForTicks(3); }
-                    await h.walk({ x: 2901, z: 3466 }, 'back door', 0);
-                    await waitWitch(x => x >= 2915, 'far east before the back door');
-                    const back = await locAt(BACK_DOOR.x, BACK_DOOR.z, /open/i);
-                    if (back) { await bot.interactLoc(back, /open/i); await sdk.waitForTicks(3); }
-                    await rowWalk(2903);
-                }
-                await rowWalk(2933);
+                await h.walk({ x: 2900, z: 3473 }, 'front door', 0);
+                const front = await locAt(FRONT_DOOR.x, FRONT_DOOR.z, /open/i);
+                if (front) { await bot.useItemOnLoc(/door key/i, front); await sdk.waitForTicks(3); }
+                await h.walk({ x: 2901, z: 3466 }, 'back door', 0); await backDoor(true);
+                await lane(SOUTH); await witchAt(x => x <= 2916); await lane([[2933, 3463]], false);
                 const shed = await locAt(SHED_DOOR.x, SHED_DOOR.z, /open/i);
                 if (shed) { await bot.interactLoc(shed, /open/i); await sdk.waitForTicks(3); }
                 const ball = sdk.findGroundItem(/^ball$/i);
@@ -194,15 +197,10 @@ await runScript(async ({ bot, sdk }) => {
                 console.log('ball again:', h.has(/^ball$/i), h.pos());
             }
             if (!h.has(/^ball$/i)) return;
-            await waitWitch(x => x <= 2912, 'far west before leaving the shed');
+            await witchAt(x => x <= 2912);
             const shed = await locAt(SHED_DOOR.x, SHED_DOOR.z, /open/i);
             if (shed) { await bot.interactLoc(shed, /open/i); await sdk.waitForTicks(2); }
-            await rowWalk(2920);
-            await waitWitch(x => x >= 2915, 'east again before the back door');
-            await rowWalk(2903);
-            const back = await locAt(BACK_DOOR.x, BACK_DOOR.z, /open/i);
-            if (back) await bot.interactLoc(back, /open/i);
-            await sdk.waitForTicks(3);
+            await lane([[2933, 3460], [2930, 3460]], false); await lane([...SOUTH].reverse()); await backDoor(false);
             await h.walk({ x: 2901, z: 3472 }, 'front door', 0);
             const front = await locAt(FRONT_DOOR.x, FRONT_DOOR.z, /open/i);
             if (front) { await bot.interactLoc(front, /open/i); await sdk.waitForTicks(3); }
@@ -212,21 +210,8 @@ await runScript(async ({ bot, sdk }) => {
         async finish() {
             const completes = () => h.messages().filter(t => /quest complete/i.test(t)).length;
             const before = completes();
-            // Out of the shed, back through the house (the witch takes the ball if she sees you).
-            if (me().worldX >= 2930 && me().worldZ >= 3459 && me().worldZ <= 3466) {
-                await waitForWitch(SHED_DOOR, 12);   // she has to be well clear: the walk out passes her patrol
-                const shed = await locAt(SHED_DOOR.x, SHED_DOOR.z, /open/i);
-                if (shed) { await bot.interactLoc(shed, /open/i); await sdk.waitForTicks(3); }
-            }
-            if (me().worldZ < 3466 && me().worldX < 2932) {
-                await waitForWitch(BACK_DOOR);
-                await h.walk({ x: 2901, z: 3464 }, 'back door', 0);
-                const back = await locAt(BACK_DOOR.x, BACK_DOOR.z, /open/i);
-                if (back) { await bot.interactLoc(back, /open/i); await sdk.waitForTicks(3); }
-                await h.walk({ x: 2901, z: 3472 }, 'front door', 0);
-                const front = await locAt(FRONT_DOOR.x, FRONT_DOOR.z, /open/i);
-                if (front) { await bot.interactLoc(front, /open/i); await sdk.waitForTicks(3); }
-            }
+            // Out of the shed and back through the house while the witch is far off; again from the start if she took the ball.
+            if (!h.has(/^ball$/i) || (me().worldX >= 2930 && me().worldZ >= 3459 && me().worldZ <= 3466)) await steps.reball!();
             console.log('ball still held:', h.has(/^ball$/i), h.pos());
             await h.walk(BOY, 'boy');
             await h.talk(/^boy$/i, [/^yes|i've got it|here/i]);
@@ -235,7 +220,7 @@ await runScript(async ({ bot, sdk }) => {
         },
     };
 
-    const order = STEP === 'all' ? ['cheese', 'key', 'magnet', 'mouse', 'shedkey', 'shed', 'ball', 'finish'] : [STEP];
+    const order = STEP === 'all' ? ['cheese', 'start', 'key', 'magnet', 'mouse', 'shedkey', 'shed', 'ball', 'finish'] : [STEP];
     for (const s of order) { console.log(`=== ${s} ===`); await steps[s](); }
     console.log('Inventory:', sdk.getInventory().map(i => `${i.name}${i.count > 1 ? ' x' + i.count : ''}`).join(', '), '| at', h.pos());
 }, { timeout: 30 * 60_000 });

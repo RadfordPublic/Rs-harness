@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'fs';
-import { BOARD, PUZZLE } from './puzzle_client';   // first: it sets up the stand-in for the browser's DOM
+import { BOARD, PANEL, PANEL_BOARD, PUZZLE } from './puzzle_client';   // first: it sets up the stand-in for the browser's DOM
 import IfType from '../../server/webclient/src/config/IfType';
 import ObjType from '../../server/webclient/src/config/ObjType';
 import { ClientProt } from '../../server/webclient/src/io/ClientProt';
@@ -13,7 +13,7 @@ import { dispatch } from '../../server/webclient/src/lite/protocol/incoming';
 import { beside, solve } from './puzzle';
 
 // bun test ./bots/shared/puzzle.test.ts   (from rs-sdk/). Needs no server: it reads the packed game files.
-const ROOT = `${import.meta.dir}/../../server`, SOLVED = (first: number) => [...Array.from({ length: 24 }, (_, i) => first + i), -1];
+const ROOT = `${import.meta.dir}/../../server`, SOLVED = (first: number) => [...Array.from({ length: 24 }, (_, i) => first + i * (first === 3904 ? 2 : 1)), -1];
 
 /** random_puzzle_slot in trail_puzzle.rs2, line for line. Its choice isn't even. */
 function randomSlot(slot: number, random: (n: number) => number) {
@@ -39,7 +39,7 @@ function shuffled(first: number, seed: number) {
 test('every shuffle the game can make is solved with legal slides', () => {
     const lengths: number[] = [];
     for (let seed = 1; seed <= 210; seed++) {
-        const first = [2749, 3619, 3643][seed % 3]!, b = shuffled(first, seed), moves = solve([...b]);
+        const first = [2749, 3619, 3643, 3904][seed % 4]!, b = shuffled(first, seed), moves = solve([...b]);
         for (const slot of moves) {
             const blank = b.indexOf(-1);
             expect(beside(blank)).toContain(slot);
@@ -63,7 +63,10 @@ test('the ids are the server\'s own', () => {
     const pack = (f: string) => readFileSync(`${ROOT}/content/pack/${f}.pack`, 'latin1').split(/\r?\n/);
     expect(pack('interface')).toContain(`${PUZZLE}=trail_puzzle`);
     expect(pack('interface')).toContain(`${BOARD}=trail_puzzle:com_2`);
+    expect(pack('interface')).toContain(`${PANEL}=reinitialisation_puzzle`);
+    expect(pack('interface')).toContain(`${PANEL_BOARD}=reinitialisation_puzzle:com_3`);
     const obj = pack('obj');
+    for (let i = 0; i < 24; i++) expect(obj).toContain(`${3904 + i * 2}=reinitialisation_${String(i + 1).padStart(2, '0')}`);
     for (const [set, first] of [['b', 2749], ['c', 3619], ['d', 3643]] as const) for (let i = 0; i < 24; i++) expect(obj).toContain(`${first + i}=trail_slidingpuzzle${set}${String(i + 1).padStart(2, '0')}`);
 });
 
@@ -73,7 +76,7 @@ test.skipIf(!existsSync(`${FILES}/interface`))('the patched client slides tiles 
     ObjType.init(jag('config'), true);
     IfType.init(jag('interface'), null, []);
     captureBaseInterfaces();
-    const c = new LiteClient({ connection: { out: Packet.alloc(1), isClosed: false } as never, locIndex: { lookup: () => 0 } as never, username: 'bota', password: 'x' });
+    const c = new LiteClient({ connection: { out: Packet.alloc(1), isClosed: false } as never, locIndex: { lookup: () => 0, mapFlags: () => 0 } as never, username: 'bota', password: 'x' });
     const give = (com: number, ids: number[]) => {   // UPDATE_INV_FULL: ids go out one higher, 0 is empty
         const p = Packet.alloc(1);
         p.p2(com); p.p2(ids.length);
