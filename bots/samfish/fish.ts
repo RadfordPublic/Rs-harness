@@ -1,5 +1,6 @@
 import { runScript } from '../../sdk/runner';
 import { helpers } from '../shared/lib';
+import { questing } from '../shared/quest';
 
 // samfish: the fleet's cook. Everything happens in Catherby (Harry's shop, beach spots, range, bank).
 //   STEP=go     walk to Catherby from anywhere on the mainland (Falador -> Taverley -> White Wolf Mountain)
@@ -36,6 +37,7 @@ await runScript(async ({ bot, sdk }) => {
     }
 
     async function go() {
+        if (sdk.getState()!.player.worldZ < 3260 && near({ x: 2850, z: 3130 }, 135)) await questing(bot, sdk).tele('camelot');   // left on Karamja by a quest: no way off on foot
         // Skip legs already behind us: start from the waypoint nearest to where we stand.
         const me = sdk.getState()!.player;
         const d = (p: { x: number; z: number }) => Math.hypot(p.x - me.worldX, p.z - me.worldZ);

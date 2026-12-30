@@ -17,7 +17,7 @@ export const NPC = { edmond: 714, alrena: 710, jethick: 725, ted: 721, milli: 72
 export const JOURNAL = 7372;
 const p = (x: number, z: number): Pt => ({ x, z });
 export const AT = {
-    bank: p(2945, 3368), cows: p(2919, 3288), snape: p(2907, 3295), wydin: p(3014, 3206), camelot: p(2757, 3478), berries: p(2667, 3494), railing: p(2661, 3500), inWood: p(2662, 3500), aemad: p(2613, 3292),
+    bank: p(2945, 3368), jatix: p(2899, 3428), cows: p(2919, 3288), snape: p(2907, 3295), wydin: p(3014, 3206), camelot: p(2757, 3478), berries: p(2667, 3494), railing: p(2661, 3500), inWood: p(2662, 3500), aemad: p(2613, 3292),
     edmond: p(2568, 3332), alrena: p(2574, 3333), picture: p(2576, 3333), sink: p(2617, 3324), pile: p(2561, 9737), pipe: p(2530, 9703),
     jethick: p(2540, 3304), ted: p(2531, 3327), plague: p(2533, 3273), hole: p(2529, 3304), clerk: p(2529, 3317), bravek: p(2535, 3314),
 };
@@ -54,7 +54,7 @@ export const placeFor = (step: Step): Place => step === 'rope' || step === 'pull
 
 // ---- The bot ----
 const main = () => runScript(async ({ bot, sdk }) => {
-    const { h, me, near, slot, held, last, go, journal, use, talk, strip, take } = questing(bot, sdk);
+    const { h, me, near, slot, held, last, go, journal, use, talk, strip, take, buy } = questing(bot, sdk);
     const STEP = process.env.STEP ?? 'status', at = () => where({ x: me().worldX, z: me().worldZ });
     const inHouse = () => me().level === 0 && me().worldZ <= 3271 && me().worldZ >= 3267 && me().worldX >= 2532 && me().worldX <= 2541;
     const read = async () => readJournal(await journal(JOURNAL));
@@ -77,11 +77,12 @@ const main = () => runScript(async ({ bot, sdk }) => {
         if (lacks(ITEM.spade) || lacks(ITEM.bucket) || lacks(ITEM.cure) && !held(ITEM.pestle) && !held(ITEM.dust)) {
             await go(AT.bank, 'the bank', 3);
             await strip();
-            await take(ITEM.spade, 1); await take(ITEM.bucket, 2); await take(ITEM.pestle, 1); await take(ITEM.coins, 1000); await take(ITEM.law, 2); await take(ITEM.air, 10);
+            await take(ITEM.spade, 1); await take(ITEM.bucket, 2); await take(ITEM.pestle, 1, false); await take(ITEM.coins, 1000); await take(ITEM.law, 2); await take(ITEM.air, 10);
             for (const id of [ITEM.berries, ITEM.rope, ITEM.cure, ITEM.mask, ITEM.picture]) await take(id, 1, false);
             await bot.closeBank();
         }
         if (lacks(ITEM.cure)) {
+            if (!held(ITEM.pestle) && !held(ITEM.dust) && !held(ITEM.choc)) await buy(ITEM.pestle, 1, AT.jatix, /^jatix$/i, /^pestle and mortar$/i);
             if (!held(ITEM.milk) && !held(ITEM.choc)) {
                 await go(AT.cows, 'the cows', 4);
                 for (let i = 0; i < 6 && !held(ITEM.milk); i++) {

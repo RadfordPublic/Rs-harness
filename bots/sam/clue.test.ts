@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { findLongPath } from '../../sdk/pathfinding';
 import type { Pt } from '../shared/lib';
 import { readFileSync } from 'fs';
-import { AT_KOJO, AT_MURPHY, AT_PROFESSOR, BANK, CAMELOT, CHART, describe as clueText, DIGS, FENCE, GNOME_GATE, inKeep, inYard, inStronghold, JUNGLE_STRIP, LEVER_IN, LEVER_OUT, MANHOLE, nextStep, notReady, onKaramja, ROCKS_EAST, ROCKS_WEST, routeFrom, SEARCHES, SEWER, SEWER_WEB, SEXTANT, SPADE, SPADE_AT, TALKS, teleSpot, TELES, VARROCK_BANK, WATCH, wayBack, WEB_SOUTH, lowWild } from './clue';
+import { AT_KOJO, AT_MURPHY, AT_PROFESSOR, BANK, CAMELOT, CHART, describe as clueText, DIGS, FENCE, GNOME_GATE, inKeep, inYard, inStronghold, JUNGLE_STRIP, LEVER_IN, LEVER_OUT, MANHOLE, nextStep, notReady, onKaramja, ROCKS_EAST, ROCKS_WEST, routeFrom, SEARCHES, SEWER, SEWER_WEB, SEXTANT, SPADE, SPADE_AT, TALKS, teleSpot, TELES, VARROCK_BANK, WATCH, wayBack, WEB_SOUTH, lowWild, UNDERGROWTH, cutThrough } from './clue';
 import { where } from './watchtower';
 import { EXITS, inRing, LOBBY, SPOT, TRAPDOOR } from '../shared/duel';
 import { DOCKS } from '../shared/ship';
@@ -56,12 +56,14 @@ test('the ogres\' island needs a way home, the toll and antipoison', () => {
     expect(notReady([sword], draynor, false)).toContain('lumbridge');
 });
 
+const HARD = readFileSync(`${import.meta.dir}/../../server/content/scripts/minigames/game_trail/configs/trail_hard.obj`, 'latin1');
 test('the spots and caskets are the server\'s own', () => {
     for (const [id, d] of Object.entries(DIGS)) {
         const [name, , coord] = clueText(+id).split(' | '), [level, mx, mz, lx, lz] = coord!.split('_').map(Number) as [number, number, number, number, number];
         expect([level, mx * 64 + lx, mz * 64 + lz]).toEqual([0, d.x, d.z]);
-        expect(clueText(d.casket)).toStartWith(`${name}_casket`);
-        if (d.route) expect(d.route.at(-1)).toEqual({ x: d.x, z: d.z }); else expect(where(d)).toBe(d.tele || d.isle || d.duel ? 'out' : 'island');
+        const given = HARD.split(/^\[/m).find(b => b.startsWith(`${name}]`))!.match(/^param=trail_casket,(\w+)/m)![1];   // not always the clue's own number
+        expect(clueText(d.casket)).toStartWith(`${given} `);
+        if (d.route) expect(d.route.at(-1)).toEqual({ x: d.x, z: d.z }); else expect(where(d)).toBe(d.tele || d.isle || d.jungle || d.duel ? 'out' : 'island');
         const guard = readFileSync(`${import.meta.dir}/../../server/content/pack/npc.pack`, 'latin1').match(new RegExp(`^${d.guardian}=(.+?)\\r?$`, 'm'))?.[1] ?? '';
         expect(clueParam(name!, 'trail_guardian')).toBe(guard);
         expect(d.shield).toBe(guard === 'trail_hard' ? 'protect_from_magic' : 'protect_from_melee');
@@ -121,8 +123,8 @@ test('every leg can be walked, both ways, clear of the hellhounds', () => {
     leg(GNOME_GATE.north, TALKS[3577]!.at); leg(TALKS[3577]!.at, GNOME_GATE.north);
     const giants = DIGS[2790]!; leg(TELES.varrock, MANHOLE); leg(SEWER, { x: SEWER_WEB.x, z: SEWER_WEB.z + 1 }); leg({ x: SEWER_WEB.x, z: SEWER_WEB.z - 1 }, giants.stand!);
     expect(Math.max(Math.abs(giants.stand!.x - giants.x), Math.abs(giants.stand!.z - giants.z))).toBe(1);   // he must dig within a tile
-    for (const id of [2745, 2743]) leg(DIGS[id]!, teleSpot(DIGS[id]!));
-    expect([DIGS[2745]!, DIGS[2743]!, TELES.falador, TELES.varrock, CAMELOT].map(lowWild)).toEqual([true, true, false, false, false]);
+    for (const id of [2745, 2743, 3556]) leg(DIGS[id]!, teleSpot(DIGS[id]!));
+    expect([DIGS[2745]!, DIGS[2743]!, DIGS[3556]!, TELES.falador, TELES.varrock, CAMELOT].map(lowWild)).toEqual([true, true, true, false, false, false]);
     for (const { route = [] } of Object.values(DIGS)) expect(route.some(lowWild)).toBe(false);   // those go home by the lever
     const yard = SEARCHES[2722]!; leg(TELES[yard.tele!], FENCE.south); leg(FENCE.north, yard.at); leg(yard.at, FENCE.north); leg(FENCE.south, VARROCK_BANK);
     for (const { at, tele } of Object.values(SEARCHES)) if (!tele) { leg(CAMELOT, at); leg(at, BANK); }
@@ -130,6 +132,14 @@ test('every leg can be walked, both ways, clear of the hellhounds', () => {
     for (const e of EXITS) leg(SPOT, { x: e.beside, z: e.z });
     leg({ x: 3268, z: 3228 }, LOBBY); leg(LOBBY, { x: 3268, z: 3228 });
     const pilot = TALKS[3570]!.at; leg({ x: 2945, z: 3368 }, pilot); leg(CAMELOT, pilot); leg(pilot, BANK);
-    leg(BANK, DOCKS.ardougne); leg(DOCKS.brimhaven, JUNGLE_STRIP); leg({ x: 2768, z: 3145 }, ROCKS_EAST); leg(ROCKS_WEST, DIGS[3530]!);
-    expect([DOCKS.brimhaven, JUNGLE_STRIP, ROCKS_EAST, DIGS[3530]!, DOCKS.ardougne, BANK, CAMELOT].map(onKaramja)).toEqual([true, true, true, true, false, false, false]);
+    leg(BANK, DOCKS.ardougne); leg(DOCKS.brimhaven, JUNGLE_STRIP); leg({ x: 2768, z: 3145 }, ROCKS_EAST); leg(ROCKS_WEST, DIGS[3530]!); leg({ x: 2768, z: 3145 }, UNDERGROWTH.north); leg({ x: 2816, z: UNDERGROWTH.south }, DIGS[3534]!); leg({ x: 2816, z: UNDERGROWTH.south }, DIGS[3532]!);
+    expect([DOCKS.brimhaven, JUNGLE_STRIP, ROCKS_EAST, DIGS[3530]!, DIGS[3534]!, DOCKS.ardougne, BANK, CAMELOT].map(onKaramja)).toEqual([true, true, true, true, true, false, false, false]);
 }, 90_000);
+
+test('through the undergrowth: round a plant with something solid behind it', () => {
+    const rows = ['##b#', '#bT#', '#..#'], at = (x: number, z: number) => rows[2 - z]?.[x] ?? '#', plants = new Set<string>();   // z 2 on top
+    for (let z = 0; z < 3; z++) for (let x = 0; x < 4; x++) if (/[bT]/.test(at(x, z))) plants.add(`${x},${z}`);
+    expect(cutThrough({ x: 2, z: 2 }, plants, (x, z) => at(x, z) === '.', 0)).toEqual({ x: 2, z: 1 });
+    rows[2] = '#.##';   // now the straight cut has a wall behind it, and nothing else is in line
+    expect(cutThrough({ x: 2, z: 2 }, plants, (x, z) => at(x, z) === '.', 0)).toBeNull();
+});

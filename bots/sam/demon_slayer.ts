@@ -197,6 +197,9 @@ await runScript(async ({ bot, sdk }) => {
     };
 
     const order = STEP === 'all' ? ['gypsy', 'prysin', 'rovin', 'drain', 'traiborn', 'bones', 'silverlight', 'delrith'] : [STEP];
-    for (const s of order) { console.log(`=== ${s} ===`); await steps[s](); }
+    for (const s of order) {
+        if (STEP === 'all' && ['rovin', 'drain', 'traiborn', 'bones'].includes(s) && (keyCount() >= 3 || h.has(/^silverlight$/i))) continue;
+        console.log(`=== ${s} ===`); await steps[s]();
+    }
     console.log('Inventory:', sdk.getInventory().map(i => `${i.name}${i.count > 1 ? ' x' + i.count : ''}`).join(', '), '| at', h.pos());
 }, { timeout: 45 * 60_000 });

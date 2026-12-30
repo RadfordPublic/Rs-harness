@@ -1,9 +1,10 @@
 import { readFileSync } from 'fs';
 import type { NearbyNpc } from '../../sdk/types';
 import { runScript } from '../../sdk/runner';
+import { isTileWalkable } from '../../sdk/pathfinding';
 import { Spells } from '../../sdk/spells';
 import { helpers, type Pt } from '../shared/lib';
-import { solve } from '../shared/puzzle';
+import { play, puzzleBoard } from '../shared/puzzle';
 import { updateProgress } from '../shared/progress';
 import { forfeit, inRing, LOBBY, startDuel } from '../shared/duel';
 import { DOCKS, sail } from '../shared/ship';
@@ -26,8 +27,8 @@ import { AT as OGRES, ogreCity, where } from './watchtower';
 export const SPADE = 952, SEXTANT = 2574, WATCH = 2575, CHART = 2576, TOOLS = [SPADE, SEXTANT, WATCH, CHART];
 const PROFESSOR = 488, MURPHY = 463, KOJO = 223, ZAMORAK_WIZARD = 1007, SARADOMIN_WIZARD = 1264;
 /** `tools`: what the dig needs besides the clue. Without a `guardian` the casket is simply there. `shield`: against the Zamorak wizard's spells, or the Saradomin wizard's poisoned dagger (he only casts then, without poison).
- *  `tele`: an ordinary spot, on foot from that teleport. `isle`: Cairn Isle, by ship and over the rocks. `sewer`: the giants' cave under Varrock, from that teleport. `stand`: where to dig when the spot itself is blocked. Without any of those it's the island behind the ogre city (the Watchtower quest, see watchtower.ts), and the way home is a teleport. */
-export type Dig = Pt & { tools: number[]; guardian?: number; casket: number; shield: 'protect_from_magic' | 'protect_from_melee'; route?: Pt[]; tele?: keyof typeof TELES; isle?: true; sewer?: true; duel?: true; stand?: Pt };
+ *  `tele`: an ordinary spot, on foot from that teleport. `isle`: Cairn Isle, by ship and over the rocks. `jungle`: the Kharazi, by ship and through the undergrowth (Legends' Quest started, see legends_start.ts). `sewer`: the giants' cave under Varrock, from that teleport. `stand`: where to dig when the spot itself is blocked. Without any of those it's the island behind the ogre city (the Watchtower quest, see watchtower.ts), and the way home is a teleport. */
+export type Dig = Pt & { tools: number[]; guardian?: number; casket: number; shield: 'protect_from_magic' | 'protect_from_melee'; route?: Pt[]; tele?: keyof typeof TELES; isle?: true; jungle?: true; sewer?: true; duel?: true; stand?: Pt };
 /** `rune`: what each takes besides a law and three air. */
 export const TELES = {
     lumbridge: { spell: Spells.LUMBRIDGE_TELEPORT, rune: /^earth rune$/i, x: 3222, z: 3218 },
@@ -46,7 +47,10 @@ export const DIGS: Record<number, Dig> = {
     2725: { x: 2987, z: 3963, tools: TOOLS, guardian: ZAMORAK_WIZARD, casket: 2726, shield: 'protect_from_magic', route: pts([3158, 3952], [3129, 3957], [3089, 3959], [3068, 3943], [3049, 3931], [3029, 3921], [3016, 3911], [2989, 3911], [2982, 3920], [2982, 3943], [2987, 3963]) },
     2727: { x: 3159, z: 3959, tools: TOOLS, guardian: ZAMORAK_WIZARD, casket: 2728, shield: 'protect_from_magic', route: pts([3158, 3952], [3159, 3959]) },   // level 55, just north of the web
     3530: { x: 2763, z: 2974, tools: TOOLS, guardian: SARADOMIN_WIZARD, casket: 3531, shield: 'protect_from_melee', isle: true },
+    3532: { x: 2775, z: 2891, tools: [...TOOLS, 714, 975, 1359], guardian: SARADOMIN_WIZARD, casket: 3531, shield: 'protect_from_melee', jungle: true },   // the game hands out the casket of 3530 here
+    3534: { x: 2838, z: 2914, tools: [...TOOLS, 714, 975, 1359], guardian: SARADOMIN_WIZARD, casket: 3535, shield: 'protect_from_melee', jungle: true },   // with Radimus's map, a machete and an axe
     2745: { x: 3055, z: 3696, tools: TOOLS, guardian: ZAMORAK_WIZARD, casket: 2746, shield: 'protect_from_magic', tele: 'falador' },   // Wilderness level 23, east of the bandits
+    3556: { x: 3094, z: 3764, tools: TOOLS, guardian: ZAMORAK_WIZARD, casket: 3557, shield: 'protect_from_magic', tele: 'varrock' },   // level 31, by the hobgoblins north of Edgeville
     2743: { x: 3168, z: 3677, tools: TOOLS, guardian: ZAMORAK_WIZARD, casket: 2744, shield: 'protect_from_magic', tele: 'varrock' },   // level 20, the graveyard with the zombies
     2790: { x: 3161, z: 9905, stand: { x: 3160, z: 9905 }, tools: [SPADE], casket: 2791, shield: 'protect_from_melee', tele: 'varrock', sewer: true },   // the moss giants' cauldron
     // Inside a Duel Arena ring, so only during a duel: samherb runs shared/duel.ts with MATE=sam at the same time.
@@ -60,13 +64,28 @@ export const DIGS: Record<number, Dig> = {
     2788: { x: 3170, z: 3885, tools: [SPADE], casket: 2789, shield: 'protect_from_melee', route: SPIDERS },
 };
 /** The Wilderness on foot from Falador or Varrock, no lever. Teleports only work up to level 20 (z 3679), so from further north he walks south first. */
-export const lowWild = (p: Pt) => (p.x < 3110 || p.x > 3140 && p.x < 3260) && p.z >= 3528 && p.z < 3720;
+export const lowWild = (p: Pt) => p.z >= 3528 && (p.x < 3110 && p.z < 3780 || p.x > 3140 && p.x < 3260 && p.z < 3720);
 export const teleSpot = (p: Pt): Pt => ({ x: p.x < 3110 ? 3048 : 3168, z: 3640 });
 /** Varrock sewers: the web lies between the manhole and the giants. */
 export const MANHOLE: Pt = { x: 3237, z: 3459 }, SEWER: Pt = { x: 3237, z: 9859 }, SEWER_WEB: Pt = { x: 3210, z: 9898 };
 /** Cairn Isle: south through the jungle from Brimhaven, over the rocks (Agility 15) and a bridge that throws some people off. */
 export const JUNGLE_STRIP: Pt = { x: 2766, z: 3147 }, ROCKS_EAST: Pt = { x: 2795, z: 2979 }, ROCKS_WEST: Pt = { x: 2791, z: 2979 };
-export const onKaramja = (p: Pt) => p.x > 2740 && p.x < 2970 && p.z > 2900 && p.z < 3240;
+export const onKaramja = (p: Pt) => p.x > 2740 && p.x < 2970 && p.z > 2870 && p.z < 3240;
+/** The Kharazi's undergrowth is thinnest here: `open` ground on both sides, and what grows between can be cut. */
+export const UNDERGROWTH = { north: { x: 2816, z: 2941 }, south: 2934, plants: [2889, 2890, 2892, 2893] };
+/** The next tile to step on, or plant to cut, on the shortest way south. A cut goes straight on only and lands two tiles further, which must be open or hold another plant. */
+export function cutThrough(from: Pt, plants: Set<string>, open: (x: number, z: number) => boolean, south: number): Pt | null {
+    const queue: { x: number; z: number; first?: Pt }[] = [from], seen = new Set([`${from.x},${from.z}`]);
+    for (const at of queue) {
+        if (at.z <= south) return at.first ?? null;
+        for (const [dx, dz] of [[0, -1], [1, 0], [-1, 0], [0, 1]] as const) {
+            const next = { x: at.x + dx, z: at.z + dz }, plant = plants.has(`${next.x},${next.z}`), to = plant ? { x: next.x + dx, z: next.z + dz } : next, key = `${to.x},${to.z}`;
+            if (seen.has(key) || !(plants.has(key) || open(to.x, to.z))) continue;
+            seen.add(key); queue.push({ ...to, first: at.first ?? next });
+        }
+    }
+    return null;
+}
 /** Without a `tele` it's on foot from Camelot. */
 export type Talk = { npc: number; who: string; at: Pt; box?: number; stronghold?: boolean; west?: true; tele?: keyof typeof TELES };
 export const TALKS: Record<number, Talk> = {
@@ -267,6 +286,24 @@ const main = () => runScript(async ({ bot, sdk }) => {
         if (here().x > ROCKS_WEST.x + 1) throw new Error(`stuck: the rocks at ${h.pos()}: ${h.messages().slice(-2).join(' ')}`);
         await go(spot, 'the isle', 1);
     }
+    async function toJungle(spot: Pt) {
+        await go(DOCKS.ardougne, 'the ship');
+        await sail(bot, sdk, DOCKS.ardougne);
+        await go(JUNGLE_STRIP, 'the jungle', 1);
+        await sdk.sendWalk(2768, 3145); await sdk.waitForTicks(4);
+        await go(UNDERGROWTH.north, 'the undergrowth', 1);
+        for (let i = 0; i < 60 && here().z > UNDERGROWTH.south; i++) {
+            await tend(); check();
+            const at = here(), locs = (await sdk.scanNearbyLocs(15)).filter(l => UNDERGROWTH.plants.includes(l.id));
+            const to = cutThrough(at, new Set(locs.map(l => `${l.x},${l.z}`)), (x, z) => isTileWalkable(0, x, z), UNDERGROWTH.south);
+            if (!to) throw new Error(`no way through the undergrowth from ${h.pos()}`);
+            const l = locs.find(l => l.x === to.x && l.z === to.z);
+            if (l) await sdk.sendInteractLoc(l.x, l.z, l.id, 1); else await sdk.sendWalk(to.x, to.z);
+            await sdk.waitForCondition(() => here().x !== at.x || here().z !== at.z, 9_000).catch(() => {});
+        }
+        if (here().z > UNDERGROWTH.south) throw new Error(`stuck: the undergrowth at ${h.pos()}: ${h.messages().slice(-2).join(' ')}`);
+        await go(spot, 'the spot', 1);
+    }
     const city = ogreCity(bot, sdk, go);
     async function out(route?: Pt[]) {
         leaving = true;
@@ -337,23 +374,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
         await sdk.waitForTicks(2);
         console.log(`through the gnome gate: ${h.pos()}`);
     }
-    /** Undefined without the puzzle client, null while the box is shut. */
-    const puzzle = () => (sdk.getState() as unknown as { puzzle?: number[] | null }).puzzle, ready = () => new Set(puzzle()).size === 25;
-    /** No bot.* calls while it's open: they shut the window. The board stays as it was, unless he logs out. */
-    async function solveBox(box: number) {
-        const t0 = Date.now();
-        for (let i = 0, sent = 0; i < 12; i++) {
-            if (!ready()) { await sdk.sendUseItem(held(box)!.slot, 1); await sdk.waitForCondition(ready, 5_000).catch(() => {}); continue; }
-            const moves = solve(puzzle()!);
-            if (!moves.length) { console.log(`puzzle solved: ${sent} moves in ${Math.round((Date.now() - t0) / 1000)}s`); await bot.closeInterface(); return; }
-            console.log(`puzzle: ${moves.length} moves to go`);
-            for (const slot of moves) {
-                await sdk.sendUseItem(slot, 5, BOARD); sent++;
-                if (!await sdk.waitForCondition(() => puzzle()?.[slot] === -1, 2_000).then(() => true, () => false)) break;   // look again and solve from there
-            }
-        }
-        throw new Error('the puzzle box would not solve');
-    }
+    const solveBox = async (box: number) => { await play(sdk, BOARD, () => sdk.sendUseItem(held(box)!.slot, 1)); await bot.closeInterface(); };
     async function talk() {
         const there = pack().find(i => TALKS[i.id]?.west);   // regicide.ts brings him and the clue to the elves; there is no bank out there
         if (!there) await openBank();
@@ -361,7 +382,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
         if (!clue) throw new Error('no clue that wants a talk');
         const t = TALKS[clue.id]!;
         if (t.west && !there) throw new Error('run regicide.ts first: it takes the clue to the elf lands');
-        if (t.box && puzzle() === undefined) throw new Error('this one hands out a puzzle box: start shared/puzzle_client.ts as the game client first');
+        if (t.box && puzzleBoard(sdk) === undefined) throw new Error('this one hands out a puzzle box: start shared/puzzle_client.ts as the game client first');
         if (!there) {
             await depositAll();
             await takeId(clue.id);
@@ -481,7 +502,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
         if (clue !== null) for (const id of [clue, ...DIGS[clue]!.tools]) await takeId(id);
         const tele = clue !== null && DIGS[clue]!.tele;
         if (!lever) { await take(/^law rune$/i, 2); await take(/^air rune$/i, 10); if (tele) await take(TELES[tele].rune, 1); else await take(/^coins$/i, 100); }
-        await take(POT, lever ? 2 : 3); await take(ANTI, lever ? 1 : 2); if (sdk.getBankItems().some(i => STR.test(i.name))) await take(STR, 1); await take(FOOD, 12);
+        await take(POT, lever ? 2 : 3); await take(ANTI, lever ? 1 : 2); if (sdk.getBankItems().some(i => STR.test(i.name))) await take(STR, 1); await take(FOOD, Math.min(12, 28 - pack().length));
         await bot.closeBank();
         const why = notReady(sdk.getEquipment(), pack(), clue === null);
         if (why) throw new Error(why);
@@ -552,6 +573,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
                     await teleport(DIGS[clue]!.tele!);
                     if (DIGS[clue]!.sewer) await toGiants(DIGS[clue]!.stand!); else await go(DIGS[clue]!.stand ?? DIGS[clue]!, 'the spot', 1);
                 } else if (clue !== null && DIGS[clue]!.isle) await toIsle(DIGS[clue]!);
+                else if (clue !== null && DIGS[clue]!.jungle) await toJungle(DIGS[clue]!);
                 else { await go(OGRES.gateOut, 'the city gate', 2); praying = true; await city.toIsland(); }
                 console.log(`there: ${h.pos()} hp ${me().hp} food ${h.count(FOOD)}`);
                 if (clue !== null) { await digUp(clue); why = 'casket'; }

@@ -21,11 +21,17 @@ export const WEST: Crossing[] = [
     ...pit(2267), { id: LOC.spring, x: 2235, z: 3181, a: p(2238, 3181), b: p(2234, 3181) },
     ...pit(2209), { id: LOC.log, x: 2201, z: 3237, a: p(2202, 3237), b: p(2196, 3237), oneWay: true },
 ];
-const TRAPS = ['2236,3181', '2237,3181', '2200,3169', '2201,3169', '2251,3168', '2252,3168', '2215,3154', '2215,3155', '2220,3153', '2220,3154'];
-const inPit = (s: Spot) => [2209, 2267].some(x => Math.abs(s.x - x) < 2) && Math.abs(s.z - 3203) < 2;
+export const TRAPS = ['2236,3181', '2237,3181', '2200,3169', '2201,3169', '2251,3168', '2252,3168', '2215,3154', '2215,3155', '2220,3153', '2220,3154'];
+export const inPit = (s: Spot) => [2209, 2267].some(x => Math.abs(s.x - x) < 2) && Math.abs(s.z - 3203) < 2;
 export const forest = (s: Spot) => !s.l && s.x >= 2176 && s.x < 2368 && s.z >= 3136 && s.z < 3264;
-const temple = (s: Spot) => !!s.l && s.x >= 1984 && s.x < 2048 && s.z >= 4672 && s.z < 4736;
+export const temple = (s: Spot) => !!s.l && s.x >= 1984 && s.x < 2048 && s.z >= 4672 && s.z < 4736;
 export const west = router(WEST, s => safe(s) || temple(s) || (forest(s) && !inPit(s) && !TRAPS.includes(`${s.x},${s.z}`)));
+
+/** From anywhere outside to past the first bridge of the Pass, with `extra` in the pack. Does nothing when he is already on his way. */
+export async function intoTheWest(q: ReturnType<typeof passing>, extra: [number, number, boolean?][] = []) {
+    if (!PITS.some(pit => q.near(pit, 3)) && !west(q.here(), CAMP)) { await q.pack(extra); await q.enter(); }
+    if (!q.held(ITEM.plank) && west(q.here(), AT.plank)) { await q.room(3); await q.pickUpPlank(); }   // room for Koftik's cloth, the lit arrow and the plank; past the well there is no way back to it
+}
 
 export type Step = 'wait' | 'king' | 'west';
 export function readJournal(text: string): Step {
@@ -36,7 +42,7 @@ export function readJournal(text: string): Step {
 }
 
 const main = () => runScript(async ({ bot, sdk }) => {
-    const q = passing(bot, sdk, west), { h, held, journal, take } = q;
+    const q = passing(bot, sdk, west), { h, held, journal } = q;
     const step = readJournal(await journal(JOURNAL));
     console.log(`next: ${step} | ${h.pos()} hp ${q.me().hp}`);
     if ((process.env.STEP ?? 'status') !== 'go') return;
@@ -48,14 +54,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
         console.log('the messenger came');
     }
     if (readJournal(await journal(JOURNAL)) === 'king') { await q.seeKing(); await sdk.waitForTicks(4); await h.chat(); await h.climb('down'); }
-    const inside = () => PITS.some(pit => q.near(pit, 3)) || west(q.here(), CAMP) !== null;
-    if (!inside()) {
-        await q.pack();
-        await q.go({ x: 2615, z: 3332 }, 'the bank', 3);
-        await bot.openBank(); await take(CLUE, 1); await take(BOX, 1, false); await bot.closeBank();
-        await q.enter();
-    }
-    if (!held(ITEM.plank) && west(q.here(), AT.plank)) { await q.room(3); await q.pickUpPlank(); }   // room for Koftik's cloth, the lit arrow and the plank; past the well there is no way back to it
+    await intoTheWest(q, [[CLUE, 1], [BOX, 1, false]]);
     if (!held(CLUE)) throw new Error('the clue is not in his pack');
     await q.travel(CAMP, 'Lord Iorwerth', 3);
     await h.chat();

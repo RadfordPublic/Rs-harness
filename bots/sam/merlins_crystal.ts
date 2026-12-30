@@ -10,7 +10,7 @@ const LOC = { jeweller: 59, altar: 61, crystal: 62, crate: 63, hive: 68, keepDoo
 const AT = {
     ardougne: { x: 2655, z: 3283 }, arthur: { x: 2763, z: 3513 }, gawain: { x: 2762, z: 3506 }, stairs: { x: 2752, z: 3512 }, lancelot: { x: 2759, z: 3514 },
     crate: { x: 2801, z: 3441 }, keepUp: { x: 2771, z: 3403 }, keepUp2: { x: 2771, z: 3400 }, mordred: { x: 2769, z: 3402 }, keepDoor: { x: 2764, z: 3401 }, bat: { x: 2758, z: 3401 },
-    candles: { x: 2799, z: 3439 }, repellent: { x: 2807, z: 3450 }, hive: { x: 2760, z: 3442 }, altar: { x: 3239, z: 3606 }, lady: { x: 2923, z: 3405 }, jeweller: { x: 3017, z: 3246 },
+    candles: { x: 2799, z: 3439 }, repellent: { x: 2807, z: 3450 }, hive: { x: 2760, z: 3442 }, altar: { x: 3239, z: 3606 }, lady: { x: 2923, z: 3405 }, baker: { x: 2656, z: 3311 }, jeweller: { x: 3017, z: 3246 },
     symbol: { x: 2780, z: 3515 }, ladder: { x: 2768, z: 3493 },
 };
 
@@ -36,6 +36,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
         if (enough()) return;
         await q.pack(AT.ardougne, [[ITEM.law, 8], [ITEM.air, 40], [ITEM.fire, 3], [ITEM.water, 3], [ITEM.coins, 1000], [ITEM.tinder, 1], [ITEM.bucket, 1], [ITEM.shark, 12]],
             [ITEM.bread, ITEM.repellent, ITEM.bones, ITEM.candle, ITEM.excalibur]);
+        if (!held(ITEM.excalibur)) await q.buy(ITEM.bread, 1, AT.baker, /^baker$/i, /^bread$/i);   // for the beggar
         await tele('camelot');
     }
     async function toArthur() { if (!q.near(AT.arthur, 80)) await tele('camelot'); await go(AT.arthur, 'King Arthur', 3); }
@@ -68,6 +69,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
             }
         },
         bind: async () => {
+            await ready();
             await leaveKeep();
             const words = /magic words from the Chaos Altar memorised/i.test(page);
             if (!held(ITEM.bones)) {
@@ -104,7 +106,6 @@ const main = () => runScript(async ({ bot, sdk }) => {
                 }
             }
             if (!held(ITEM.excalibur)) {
-                if (!held(ITEM.bread)) throw new Error('no bread for the beggar');
                 await tele('falador'); await go(AT.lady, 'the Lady of the Lake', 3); await talk(NPC.lady, 'the Lady of the Lake', [/seek the sword/i]);
                 await go(AT.jeweller, "the jeweller's door", 1); await use(LOC.jeweller, 'the beggar', () => held(ITEM.excalibur), [/^yes/i]);
             }

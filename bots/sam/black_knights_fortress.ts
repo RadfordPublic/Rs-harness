@@ -15,7 +15,7 @@ const MEN = { x: 2967, z: 3373 };             // pickpocket spot if the gold bar
 const WAYNE = { x: 2973, z: 3312 };           // Wayne's Chains, Falador
 const HELMETS = { x: 3076, z: 3428 };         // Barbarian Village helmet shop
 const FORTRESS_DOOR = { x: 3016, z: 3513 };   // guard entrance (3016, 3514), approach from the south
-const GRILL = { x: 3025, z: 3507 };
+const GRILL = { x: 3025, z: 3508 };
 const HOLE = { x: 3031, z: 3507 };            // L1
 const COST = 210 + 24;
 
@@ -49,6 +49,34 @@ await runScript(async ({ bot, sdk }) => {
         await bot.interactLoc(loc, opt);
         await sdk.waitForTicks(3);
         return true;
+    }
+
+    // The hole only takes a cabbage once the plan has been overheard. The grill's room is sealed off from the rest:
+    // secret wall, up two ladders, down one, over the roof, and down past the knights. Then the same way back.
+    // [stand x, z, ladder x, z, the floor below it]
+    const LADDERS = [[3015, 3518, 3015, 3519, 0], [3016, 3518, 3016, 3519, 1], [3016, 3516, 3017, 3516, 1], [3023, 3514, 3023, 3513, 1], [3025, 3514, 3025, 3513, 1], [3022, 3510, 3021, 3510, 0]] as const;
+    async function listenAtGrill() {
+        const climb = async ([x, z, lx, lz, low]: typeof LADDERS[number]) => {
+            const from = level(), opt = from === low ? /climb-up/i : /climb-down/i;
+            for (let i = 0; i < 4 && level() === from; i++) {
+                await bot.walkTo(x, z, 0);
+                const lad = (await sdk.scanNearbyLocs(5)).find(l => l.x === lx && l.z === lz && l.optionsWithIndex.some(o => opt.test(o.text)));
+                if (lad) await bot.interactLoc(lad, opt);
+                await sdk.waitForCondition(() => level() !== from, 5_000).catch(() => {});
+            }
+            if (level() === from) throw new Error(`stuck at the ladder ${lx},${lz}: ${h.pos()}`);
+            await sdk.waitForTicks(1);
+        };
+        await bot.walkTo(3016, 3516, 0); await open(3016, 3517, /push/i);
+        for (const l of LADDERS) await climb(l);
+        await bot.walkTo(GRILL.x, GRILL.z, 0);
+        const grill = (await sdk.scanNearbyLocs(5)).find(l => /^grill$/i.test(l.name));
+        if (grill) await bot.interactLoc(grill, /listen/i);
+        await sdk.waitForCondition(s => s.dialog.isOpen, 5_000).catch(() => {});
+        console.log(`the grill at ${h.pos()}: ${(await h.chat()).slice(-200) || h.messages().slice(-1)}`);
+        for (const l of LADDERS.toReversed()) await climb(l);
+        await bot.walkTo(3016, 3517, 0); await open(3016, 3517, /push/i);
+        console.log('back at the entrance', h.pos());
     }
 
     const steps: Record<string, () => Promise<void>> = {
@@ -100,7 +128,7 @@ await runScript(async ({ bot, sdk }) => {
             console.log('disguise:', wearing(/iron chainbody/i) && wearing(/bronze med helm/i));
             await h.walk(FORTRESS_DOOR, 'fortress door', 1);
             await open(3016, 3514);
-            await h.scan('inside fortress', 10);
+            await listenAtGrill();
         },
 
         // The room above the cauldron is reached from the north corridor on L1: ladder (3022, 3518)
@@ -134,6 +162,7 @@ await runScript(async ({ bot, sdk }) => {
 
         // Back the way the hole step came: wall, corridor, ladder, meeting room, guard door.
         async leave() {
+            await sdk.waitForTicks(8); await h.chat();   // the witch's groans end in a message that holds him there
             if (level() === 1) {
                 await open(3030, 3510, /push/i);
                 await bot.walkTo(3022, 3517, 0);
