@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { router, spot as p, walkable } from '../shared/route';
-import { AT, ITEM, heard, inCell, inVillage, nextStep, subjects } from './monkey_madness';
+import { AT, ITEM, ROUND, besideTrapdoor, heard, inCell, inVillage, nextStep, elderStop, roundStop, subjects } from './monkey_madness';
 
 const with_ = (...ids: number[]) => (id: number) => ids.includes(id);
 describe('Monkey Madness', () => {
@@ -26,13 +26,32 @@ describe('Monkey Madness', () => {
         const chain: [number[], string][] = [[[], 'warehouse'], [[ITEM.dentures], 'warehouse'], [[ITEM.dentures, ITEM.mould], 'bones'], [[ITEM.dentures, ITEM.mould, ITEM.bones], 'bar'], [[ITEM.bar, ITEM.mould], 'amulet'], [[ITEM.unstrung, ITEM.mould], 'string'], [[ITEM.amulet, ITEM.mould], 'talisman'], [[ITEM.amulet, ITEM.talisman], 'greegree']];
         for (const [ids, step] of chain) expect(nextStep(met, with_(...ids))).toBe(step as never);
     });
-    test('Daero is asked about each subject once', () => {
+    test('Daero is asked about each subject, more than once if need be', () => {
         const [ask, back, leave] = subjects(), menu = ['Talk about the journey...', 'Talk about the 10th squad...', 'Talk about Caranock...', 'Leave...'];
         const pick = () => menu.find(o => ask!.test(o) || leave!.test(o));
-        expect([pick(), pick(), pick(), pick()]).toEqual(menu);
+        expect(Array.from({ length: 10 }, pick)).toEqual([0, 0, 0, 1, 1, 1, 2, 2, 2, 3].map(i => menu[i]!));
         expect(back!.test('Return to previous menu')).toBe(true);
         expect(ask!.test("I'm not so sure about Caranock...")).toBe(false);
     });
+    test('the way round to Garkor stays clear of the elder guards', () => {
+        const clear = router([], s => ![[2798, 2760], [2801, 2757]].some(([x, z]) => s.x >= x! - 1 && s.x <= x! + 2 && s.z >= z! - 1 && s.z <= z! + 2));
+        const stops = [{ x: 2771, z: 2797 }, ...ROUND];
+        for (let i = 1; i < stops.length; i++) expect([i, clear(p(stops[i - 1]!.x, stops[i - 1]!.z), p(stops[i]!.x, stops[i]!.z))?.length, roundStop(stops[i - 1]!)]).toEqual([i, 0, stops[i]!]);
+        const east = elderStop(AT.garkor), south = elderStop(AT.gate);
+        for (const [a, b] of [[AT.garkor, east], [east, elderStop(east)], [south, elderStop(south)]] as const) expect(clear(p(a.x, a.z), p(b.x, b.z))?.length).toBe(0);
+        // Walks end up to a tile short, and that has to count as having been there.
+        for (const [next, all] of [[elderStop, [east, south]], [roundStop, ROUND.slice(0, -1)]] as const) for (const s of all) for (const dx of [-1, 0, 1]) for (const dz of [-1, 0, 1])
+            expect([s, dx, dz, next({ x: s.x + dx, z: s.z + dz }) === s]).toEqual([s, dx, dz, false]);
+    }, 60_000);
+    test('he goes round the trapdoor guards, and waits when they close it off', () => {
+        const stood = [{ x: 2805, z: 2784 }, { x: 2804, z: 2786 }, { x: 2807, z: 2788 }];
+        const way = besideTrapdoor({ x: 2803, z: 2783 }, stood)!;
+        expect(way[0]).toEqual(p(2803, 2782));
+        expect(way.some(s => stood.some(g => s.x >= g.x - 1 && s.x <= g.x && s.z >= g.z - 1 && s.z <= g.z))).toBe(false);
+        expect(besideTrapdoor(AT.trapdoor, [{ x: 2804, z: 2786 }, { x: 2806, z: 2784 }, { x: 2806, z: 2787 }])!.length).toBeLessThan(14);   // the guards at their posts
+        expect(besideTrapdoor({ x: 2806, z: 2785 }, stood)).toEqual([]);
+        expect(besideTrapdoor({ x: 2803, z: 2783 }, [{ x: 2807, z: 2785 }, { x: 2808, z: 2786 }])).toBe(null);
+    }, 60_000);
     test('the ways he walks are open', () => {
         const all = router([], () => true), ways: [keyof typeof AT, keyof typeof AT][] = [['landing', 'dungeon'], ['landing', 'gate'], ['landing', 'ravine'], ['garkor', 'child'], ['garkor', 'trapdoor'], ['garkor', 'elder'], ['elder', 'towerWest']];
         for (const [a, b] of ways) expect([a, b, all(p(AT[a].x, AT[a].z), p(AT[b].x, AT[b].z))?.length]).toEqual([a, b, 0]);

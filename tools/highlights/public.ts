@@ -8,7 +8,7 @@ export const HEAD = `<title>${TITLE}</title>
 <meta name="description" content="${DESC}">
 <meta property="og:type" content="website"><meta property="og:title" content="${TITLE}"><meta property="og:description" content="${DESC}">
 <meta property="og:url" content="${URL}"><meta property="og:image" content="${URL}preview.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Six bots in armour standing in front of the fountain in Varrock, under the title The Bot Boards"><meta name="twitter:card" content="summary_large_image">`;
+<meta property="og:image:alt" content="Six bots in armour standing on the roof of Lumbridge Castle, under the title The Bot Boards"><meta name="twitter:card" content="summary_large_image">`;
 
 export const TOP = `<a class="home" href="/">Sam Radford</a>`;
 

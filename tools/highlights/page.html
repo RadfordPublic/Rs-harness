@@ -12,7 +12,7 @@ a{color:var(--link)}a:hover{text-decoration-thickness:2px}button{font:inherit;co
 :focus-visible{outline:3px solid #ff8a1f;outline-offset:2px}
 .wrap{max-width:1080px;margin:auto;padding:0 12px 40px}
 
-/* The masthead: the team in Varrock at night. The sky is pure black, so it runs on to the edges of the window and holds the title. */
+/* The masthead: the team on Lumbridge Castle at night. The sky is pure black, so it runs on to the edges of the window and holds the title. */
 .top{position:relative;color:#fff;background:#000;box-shadow:0 0 0 100vmax #000;clip-path:inset(0 -100vmax)}
 .mast{position:absolute;z-index:1;left:0;top:0;padding:16px 4px}.home{color:#fff;display:inline-block;min-height:32px}
 h1{font:700 clamp(36px,4.6vw,50px)/1.05 var(--head);letter-spacing:-.02em}
@@ -122,7 +122,7 @@ const img=(k,alt='')=>`<img class="item" src="${D.icons[k]}" alt="${esc(alt)}" w
 const slot=i=>{const w=i.name+(i.count>1?`: ${n(i.count)}`:'');return`<button type="button" class="slot" data-w="${esc(w)}" aria-label="${esc(w)}" tabindex="-1"><img src="${D.icons[i.k]}" alt="" width="32" height="32">${stack(i.count)}</button>`};
 const grid=(cls,label,cells,hint='Point at or tap an item to see what it is.')=>`<div class="grid ${cls}" role="group" aria-label="${label}">${cells}</div><p class="what" aria-live="polite">${hint}</p>`;
 // A square cut out of the bot's picture. In a portrait it stands in the middle.
-const face=c=>{if(!c.photo)return`<span class="face none" aria-hidden="true">${esc(c.name[0])}</span>`;const[x,y]=c.photo.hello?[.5,.42]:c.face,at=(f,z)=>Math.min(100,Math.max(0,(f*z-.5)/(z-1)*100));return`<span class="face" aria-hidden="true" style="background-image:url('${esc(c.photo.src)}');background-position:${at(x,5.7)}% ${at(y,3.8)}%"></span>`};
+const face=c=>{if(!c.photo)return`<span class="face none" aria-hidden="true">${esc(c.name[0])}</span>`;const[x,y]=c.photo.hello?[.5,.25]:c.face,at=(f,z)=>Math.min(100,Math.max(0,(f*z-.5)/(z-1)*100));return`<span class="face" aria-hidden="true" style="background-image:url('${esc(c.photo.src)}');background-position:${at(x,5.7)}% ${at(y,3.8)}%"></span>`};
 const who=id=>`<a href="#players/${id}">${esc(cast[id].name)}</a>`;
 $('team').innerHTML=`<img src="${esc(D.team.src)}" alt="${esc(D.team.alt)}" width="1600" height="705">${D.team.at.map(([id,x])=>`<a href="#players/${id}" style="left:${x}%"><span>${esc(cast[id].name)}</span></a>`).join('')}`;
 

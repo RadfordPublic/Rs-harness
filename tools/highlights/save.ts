@@ -16,18 +16,21 @@ export type Slot = [slot: number, item: number, count: number];
 const varpIds = () => new Map([...readFileSync(`${SERVER}/content/pack/varp.pack`, 'utf8').matchAll(/^(\d+)=(.+?)\r?$/gm)].map(m => [m[2]!, Number(m[1])]));
 
 /** Every quest and how to tell it is done: some counters are a few bits of a shared one. */
-function questList() {
+export function questList() {
     const ids = varpIds();
     const text = (f: string) => readFileSync(`${SCRIPTS}/${f}`, 'utf8'), all = (glob: string) => [...new Bun.Glob(glob).scanSync(SCRIPTS)].map(text).join('\n');
     const consts = new Map([...`${all('quests/**/*.constant')}\n${text('general/configs/quest.constant')}`.matchAll(/^\^(\w+) = (\d+)/gm)].map(m => [m[1]!, Number(m[2])]));
     const bits = new Map([...all('quests/**/*.varbit').matchAll(/^\[(\w+)\]\r?\nbasevar=(\w+)\r?\nstartbit=(\d+)\r?\nendbit=(\d+)/gm)].map(m => [m[1]!, { base: m[2]!, from: Number(m[3]), to: Number(m[4]) }]));
     const names = new Map([...text('player/interfaces/questlist.if').matchAll(/^\[(\w+)\]\r?\n(?:(?!\[).*\r?\n)*?text=(.+?)\r?$/gm)].map(m => [m[1]!, m[2]!]));
-    return [...text('general/scripts/quests.rs2').matchAll(/send_quest_progress_colour\(questlist:(\w+), %(\w+), \^(\w+)\)/g)].flatMap(m => {
+    // The game works these three out in a script of their own.
+    const own: [string, string, (v: number) => boolean][] = [['cog', 'cogquest', v => (v & 15) >= consts.get('quest_cog_complete')!], ['itexam', 'itexamlevel', v => (v & 15) >= consts.get('itexam_complete')!],
+        ['elemental_workshop', 'elemental_workshop_bits', v => !!(v >>> consts.get('elemental_workshop_complete')! & 1)]];
+    return [...own.map(([quest, varp, done]) => ({ name: names.get(quest) ?? quest, isDone: (vars: Map<number, number>) => done(vars.get(ids.get(varp)!) ?? 0) })), ...[...text('general/scripts/quests.rs2').matchAll(/send_quest_progress_colour\(questlist:(\w+), %(\w+), \^(\w+)\)/g)].flatMap(m => {
         const bit = bits.get(m[2]!), varp = ids.get(bit?.base ?? m[2]!), done = consts.get(m[3]!);
         if (varp === undefined || !done) return [];
         const progress = (v: number) => (bit ? (v >>> bit.from) & (2 ** (bit.to - bit.from + 1) - 1) : v);
         return [{ name: names.get(m[1]!) ?? m[1]!, isDone: (vars: Map<number, number>) => progress(vars.get(varp) ?? 0) >= done }];
-    });
+    })];
 }
 
 /** What the game says each item is worth: 1 where it says nothing, as for coins. */

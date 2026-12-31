@@ -6,10 +6,10 @@ import { HERBS } from './jungle_potion';
 // What Legends' Quest needs that no shop near him sells. Everything ends up in the bank, and what's there already is skipped, so it can be stopped and run again.
 //   . bots/shared/busy.sh; export STEP=go; bun --env-file=bots/sam/bot.env bots/sam/legends_kit.ts      without STEP it only lists what is missing
 export const KIT = {
-    cosmic: 564, orb: 567, lockpick: 1523, papyrus: 970, charcoal: 973, gold: 2357, snakeweed: 1526, ardrigal: 738,
+    cosmic: 564, orb: 567, lockpick: 1523, papyrus: 970, charcoal: 973, gold: 2357, snakeweed: 1526, ardrigal: 1528,
     opal: 1609, jade: 1611, topaz: 1613, sapphire: 1607, emerald: 1605, ruby: 1603, diamond: 1601,
 };
-const ORE = 444, GLASS = 1775, PIPE = 1785, SEAWEED = 401, SAND = 1783, ASH = 1781, CHISEL = 1755, PICKAXE = 1275, VIAL = 227, STAFF = 772, SWORD = 1305, SHARK = 385, COINS = 995;
+const ORE = 444, GLASS = 1775, PIPE = 1785, SEAWEED = 401, SAND = 1783, ASH = 1781, CHISEL = 1755, PICKAXE = 1275, STAFF = 772, SWORD = 1305, SHARK = 385, COINS = 995;
 const UNCUT: Record<number, number> = { [KIT.opal]: 1625, [KIT.jade]: 1627, [KIT.topaz]: 1629, [KIT.sapphire]: 1623, [KIT.emerald]: 1621, [KIT.ruby]: 1619, [KIT.diamond]: 1617 };
 const RUNES: [number, number][] = [[563, 6], [556, 40], [555, 4], [557, 4], [554, 4]];   // for the teleports
 const NPC = { being: 126, cart: 510 }, LOC = { ledge: 2303, bars: 2321, stairs: 1728, web: 733, furnace: 2781, range: 2728, gems: 2111, gold: [2098, 2099] };
@@ -21,7 +21,7 @@ const AT = {
 };
 
 const main = () => runScript(async ({ bot, sdk }) => {
-    const q = questing(bot, sdk), { h, me, slot, held, go, use, tele, mix, listen } = q;
+    const q = questing(bot, sdk), { h, me, slot, held, go, use, tele, listen } = q;
     const many = (id: number) => sdk.getInventory().filter(i => i.id === id).reduce((a, i) => a + i.count, 0);
     async function bank(): Promise<(id: number) => number> {
         if (!q.near(AT.seers, 60)) await tele('camelot');
@@ -106,14 +106,14 @@ const main = () => runScript(async ({ bot, sdk }) => {
     }
     async function island(need: (id: number, n?: number) => boolean) {
         const SOFT = [KIT.opal, KIT.jade, KIT.topaz], gems = SOFT.filter(id => need(id)), gold = need(KIT.gold, 4) && need(ORE, 4);
-        await toKaramja([[PICKAXE, 1], [CHISEL, 1], [VIAL, 1]]);
+        await toKaramja([[PICKAXE, 1], [CHISEL, 1]]);
         if (gold) { await go(AT.gold, 'the gold rocks', 3); await mine(LOC.gold, 'gold ore', () => many(ORE) >= 6); }
         for (const [id, name] of [[KIT.papyrus, /^papyrus$/i], [KIT.charcoal, /^charcoal$/i]] as const) if (need(id, 4)) await q.buy(id, 4, AT.shop, /^jiminua$/i, name);
+        if (sdk.getInventory().length > 20) return tele('camelot');   // the herbs and gems need room: a trip of their own
         for (const [id, herb] of [[KIT.snakeweed, HERBS.snakeweed], [KIT.ardrigal, HERBS.ardrigal]] as const) {
             if (!need(id)) continue;
             await go(herb.at, 'the herb', 2); await use(herb.loc, 'the herb', () => held(herb.dirty), [], undefined, 2);
             for (let i = 0; i < 4 && !held(herb.dirty + 1); i++) { await sdk.sendUseItem(slot(herb.dirty)!.slot); await sdk.waitForCondition(() => held(herb.dirty + 1), 4_000).catch(() => {}); }
-            if (id === KIT.ardrigal) await mix(herb.dirty + 1, VIAL, KIT.ardrigal);
         }
         if (gems.length) {
             await go(AT.cart, 'the cart', 2);

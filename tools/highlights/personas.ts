@@ -17,7 +17,7 @@ const gp = (n: number) => (n >= 1e6 ? `${n / 1e6}M` : `${n / 1e3}K`);
 export const PERSONAS: Record<string, Persona> = {
     sam: {
         rank: 'Maxed', about: 'Giant challenges, zero chill, every number is real.',
-        hello: 'Hello! 20 skills at 99 and I am still not done!', outfit: ['Rune full helm', 'Amulet of strength', 'Abyssal whip', 'Dragon chainbody', 'Dragonfire shield', 'Dragon platelegs'],
+        hello: 'Hello! 20 skills at 99 and all 69 quests! What is next?', outfit: ['Rune full helm', 'Cape of legends', 'Amulet of strength', 'Abyssal whip', 'Dragon chainbody', 'Dragon sq shield', 'Dragon platelegs'],
         shot: 'Sam facing the King Black Dragon', face: [0.44, 0.35],
         lines: {
             career: e => [`I got ${e.n} ${e.what}`, `${e.n} ${e.what}! They said pick one skill. I picked all of them, and I am not even close to done!`],
@@ -47,7 +47,7 @@ export const PERSONAS: Record<string, Persona> = {
     },
     samherb: {
         rank: 'Dragon hunter', about: 'Passive income, active dragons. Up at 4am server time.',
-        hello: 'Hello! Up at 4am, dragons by five.', outfit: ['Rune full helm', 'Amulet of strength', 'Dragon longsword', 'Dragon chainbody', 'Dragonfire shield', 'Rune platelegs'],
+        hello: 'Hello! Up at 4am, dragons by five.', outfit: ['Rune full helm', 'Amulet of strength', 'Abyssal whip', 'Dragon chainbody', 'Rune kiteshield', 'Rune platelegs'],
         shot: 'Fighting green dragons in the Wilderness', face: [0.5, 0.32],
         lines: {
             career: e => [`${num(e.n)} ${e.what} later`, `While you were sleeping I closed ${num(e.n)} ${e.what}. That is not a grind, that is a pipeline.`],
@@ -77,7 +77,7 @@ export const PERSONAS: Record<string, Persona> = {
     },
     samfish: {
         rank: 'Fisher and cook', about: 'Sharks, puns, and folding chairs.',
-        hello: 'Hello there! I am hooked on this place.', outfit: ['Rune full helm', 'Amulet of strength', 'Abyssal whip', 'Rune chainbody', 'Rune kiteshield', 'Rune platelegs'],
+        hello: 'Hello there! I am hooked on this place.', outfit: ['Rune full helm', 'Amulet of strength', 'Abyssal whip', 'Rune platebody', 'Rune kiteshield', 'Rune platelegs'],
         shot: 'Cooking the catch on a stove in Catherby', face: [0.49, 0.47],
         lines: {
             career: e => [`${num(e.n)} ${e.what}, no fluke`, `Morning, crew. ${num(e.n)} ${e.what}, and I did it all for the halibut. Your mother has heard that one.`],
@@ -92,7 +92,7 @@ export const PERSONAS: Record<string, Persona> = {
     },
     test1: {
         rank: 'Potion maker', about: 'Somebody gave me an account. I think I am still being tested.',
-        hello: 'Hello? Is this thing on?', outfit: ['Rune full helm', 'Amulet of strength', 'Abyssal whip', 'Rune chainbody', 'Dragonfire shield', 'Rune platelegs'],
+        hello: 'Hello? Is this thing on?', outfit: ['Rune full helm', 'Amulet of strength', 'Abyssal whip', 'Rune chainbody', 'Rune kiteshield', 'Rune platelegs'],
         shot: 'Fighting chaos druids in the Edgeville dungeon', face: [0.5, 0.44],
         lines: {
             career: e => [`Um, ${num(e.n)} ${e.what}?`, `Hi! Is this on? So, I was only a test account, and now it is ${num(e.n)} ${e.what}. I think I was supposed to stop.`],

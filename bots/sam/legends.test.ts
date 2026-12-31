@@ -1,17 +1,20 @@
 import { describe, expect, test } from 'bun:test';
 import { router, spot as p, walkable, type Spot } from '../shared/route';
-import { AT, GEMS, WAYS, caves, jungle, readJournal } from './legends';
+import { AT, GEMS, WAYS, beside, caves, jungle, readJournal } from './legends';
 import { once } from '../shared/quest';
 
 describe("Legends' Quest", () => {
     test('every obstacle has open ground on both sides', () => {
         expect(WAYS.flatMap(w => [w.a, w.b]).filter(s => !walkable(s)).map(s => `${s.x},${s.z}`)).toEqual([]);
     }, 60_000);
+    test('no obstacle can simply be walked through', () => {
+        expect(WAYS.filter(w => caves(w.a, w.b)?.length === 0).map(w => w.id)).toEqual([]);
+    }, 60_000);
     test('he can get to everything in the caves and back out', () => {
         const spots: [string, Spot][] = [['shaman', AT.shaman], ['book', AT.gems], ['top', AT.top], ['hat', AT.hat], ['furnace', AT.furnace], ['eye', AT.eye], ['recess', AT.recess], ['boulder', AT.boulder], ['tojalon', p(2393, 4713)], ['senay', p(2404, 4712)], ['devere', p(2417, 4700)]];
         for (const [name, s] of spots) { expect([name, caves(AT.mouth, s) !== null]).toEqual([name, true]); expect([name, caves(s, AT.mouth) !== null]).toEqual([name, true]); }
         // next to each gem rock, which he can't stand on himself
-        for (const [gem, r] of GEMS) expect([gem, [-1, 0, 1].some(x => [-1, 0, 1].some(z => caves(AT.gems, p(r.x + x, r.z + z)) !== null))]).toEqual([gem, true]);
+        for (const [gem, r] of GEMS) expect([gem, !!beside(r)]).toEqual([gem, true]);
     }, 60_000);
     test('the open part of the jungle holds together, so the bowl never has to go through undergrowth', () => {
         const walk = router([], jungle);
