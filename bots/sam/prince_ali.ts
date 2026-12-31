@@ -5,7 +5,7 @@ import { questing } from '../shared/quest';
 //   . bots/shared/busy.sh; export STEP=go; bun --env-file=bots/sam/bot.env bots/sam/prince_ali.ts
 const JOURNAL = 7342;
 const ITEM = {
-    shark: 385, clay: 434, ashes: 592, tinder: 590, rope: 954, coins: 995, skirt: 1013, pickaxe: 1275, logs: 1511, shears: 1735, wool: 1737, ball: 1759, softclay: 1761, yellowdye: 1765, beer: 1917,
+    shark: 385, clay: 434, ashes: 592, tinder: 590, rope: 954, coins: 995, skirt: 1013, logs: 1511, shears: 1735, wool: 1737, ball: 1759, softclay: 1761, yellowdye: 1765, beer: 1917,
     bucket: 1925, water: 1929, flour: 1933, berries: 1951, onion: 1957, bar: 2349, key: 2418, blondwig: 2419, wig: 2421, print: 2423, paste: 2424,
 };
 const NPC = { sheep: 43, leela: 915, joe: 916, jailer: 917, ned: 918, keli: 919, ali: 920, aggie: 922, hassan: 923, osman: 924 };
@@ -46,9 +46,10 @@ const main = () => runScript(async ({ bot, sdk }) => {
     }
 
     /** Everything from around Varrock and Lumbridge, on the way to Al Kharid. */
+    const pickaxe = sdk.getSkill('Mining')!.baseLevel >= 41 ? 1275 : 1265;   // rune, or bronze for a beginner
     async function shop() {
         if (held(ITEM.paste) || held(ITEM.ball) || held(ITEM.wig) || held(ITEM.blondwig)) return;
-        if (!held(ITEM.pickaxe)) await q.pack(AT.bank, [[ITEM.coins, 3000], [ITEM.shark, 4], [ITEM.tinder, 1], [ITEM.pickaxe, 1], [ITEM.bucket, 1]]);
+        if (!held(pickaxe)) await q.pack(AT.bank, [[ITEM.coins, 3000], [ITEM.shark, 4], [ITEM.tinder, 1], [pickaxe, 1], [ITEM.bucket, 1]]);
         await q.buy(ITEM.skirt, 1, AT.thessalia, /thessalia/i, /^pink skirt$/i);
         if (!held(ITEM.softclay)) {
             if (!held(ITEM.clay)) { await go(AT.clay, 'the clay', 1); await use(LOC.clay, 'the clay', () => held(ITEM.clay)); }
