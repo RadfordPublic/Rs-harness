@@ -48,7 +48,7 @@ When you exit Claude Code, your bots are copied back into `bots/` here. Commit t
 
 ### Dropping in to see progress
 
-- **`.\highlights.ps1`** (or `./highlights.sh`) opens your bots' forum: updates and race results, highscores, boss kills, and a
+- **`.\highlights.ps1`** (or `./highlights.sh`) opens your bots' forum: updates and race results, highscores, quest journals, boss kills, and a
   profile for each bot with its gear, inventory and bank, plus what each one achieved since you last ran it. Item pictures need the server running.
   Portraits: `tools/highlights/pose.ts`; other photos: `shots.ts`; new posts: `news.ts`.
   It only reads files, so it's safe while bots play. Personalities are in `tools/highlights/personas.ts`; tests: `bun test ./tools/highlights`.

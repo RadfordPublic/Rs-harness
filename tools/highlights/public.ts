@@ -2,7 +2,7 @@
 // bun tools/highlights/index.ts --public <path to index.html>
 
 const URL = 'https://radford.engineer/bots/';
-const TITLE = 'The Bot Boards', DESC = 'News, highscores, boss kills and player profiles for six bots living on a private game server.';
+const TITLE = 'The Bot Boards', DESC = 'News, highscores, quests, boss kills and player profiles for six bots living on a private game server.';
 
 export const HEAD = `<title>${TITLE}</title>
 <meta name="description" content="${DESC}">

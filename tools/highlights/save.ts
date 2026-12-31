@@ -10,27 +10,33 @@ export const SKILLS = ['Attack', 'Defence', 'Strength', 'Hitpoints', 'Ranged', '
     'Firemaking', 'Crafting', 'Smithing', 'Mining', 'Herblore', 'Agility', 'Thieving', 'Slayer', '', 'Runecraft'];
 export const RARE = /^(abyssal whip|granite (maul|legs)|shield (left|right) half|dragon (med helm|chainbody|platelegs|plateskirt|spear)|half of a key|crystal key|clue scroll|casket|.*(party|h'ween) .*|santa hat|gilded .*|.* \([gt]\)|ranger boots|robin hood hat|dragonstone|mystic .*)$/i;
 
-export type Bot = { xp: Record<string, number>; levels: Record<string, number>; quests: string[]; rares: Record<string, number>; coins: number; counts: Record<string, number>; bank?: [item: number, count: number][]; inv?: Slot[]; worn?: Slot[] };
+export type Bot = { xp: Record<string, number>; levels: Record<string, number>; quests: string[]; started?: string[]; points?: number; rares: Record<string, number>; coins: number; counts: Record<string, number>; bank?: [item: number, count: number][]; inv?: Slot[]; worn?: Slot[] };
 export type Slot = [slot: number, item: number, count: number];
 
 const varpIds = () => new Map([...readFileSync(`${SERVER}/content/pack/varp.pack`, 'utf8').matchAll(/^(\d+)=(.+?)\r?$/gm)].map(m => [m[2]!, Number(m[1])]));
 
-/** Every quest and how to tell it is done: some counters are a few bits of a shared one. */
+/** Every quest in the journal's order, and how to tell it is started or done: some counters are a few bits of a shared one.
+ *  Shield of Arrav is in here twice, once for each gang. */
 export function questList() {
     const ids = varpIds();
     const text = (f: string) => readFileSync(`${SCRIPTS}/${f}`, 'utf8'), all = (glob: string) => [...new Bun.Glob(glob).scanSync(SCRIPTS)].map(text).join('\n');
     const consts = new Map([...`${all('quests/**/*.constant')}\n${text('general/configs/quest.constant')}`.matchAll(/^\^(\w+) = (\d+)/gm)].map(m => [m[1]!, Number(m[2])]));
     const bits = new Map([...all('quests/**/*.varbit').matchAll(/^\[(\w+)\]\r?\nbasevar=(\w+)\r?\nstartbit=(\d+)\r?\nendbit=(\d+)/gm)].map(m => [m[1]!, { base: m[2]!, from: Number(m[3]), to: Number(m[4]) }]));
-    const names = new Map([...text('player/interfaces/questlist.if').matchAll(/^\[(\w+)\]\r?\n(?:(?!\[).*\r?\n)*?text=(.+?)\r?$/gm)].map(m => [m[1]!, m[2]!]));
-    // The game works these three out in a script of their own.
+    const journal = new Map([...text('player/interfaces/questlist.if').matchAll(/^\[(\w+)\]\r?\n(?:(?!\[).*\r?\n)*?y=(\d+)\r?\n(?:(?!\[).*\r?\n)*?text=(.+?)\r?$/gm)].map(m => [m[1]!, { y: Number(m[2]), name: m[3]! }]));
+    const members = [...journal.values()].find(l => l.name === 'MEMBERS QUESTS:')!.y;
+    const quest = (id: string, value: (vars: Map<number, number>) => number, done: (v: number) => boolean) => {
+        const { y, name } = journal.get(id)!;
+        return { name, y, free: y < members, isDone: (vars: Map<number, number>) => done(value(vars)), isStarted: (vars: Map<number, number>) => value(vars) !== 0 };
+    };
+    // The game works these four out in a script of their own.
     const own: [string, string, (v: number) => boolean][] = [['cog', 'cogquest', v => (v & 15) >= consts.get('quest_cog_complete')!], ['itexam', 'itexamlevel', v => (v & 15) >= consts.get('itexam_complete')!],
-        ['elemental_workshop', 'elemental_workshop_bits', v => !!(v >>> consts.get('elemental_workshop_complete')! & 1)]];
-    return [...own.map(([quest, varp, done]) => ({ name: names.get(quest) ?? quest, isDone: (vars: Map<number, number>) => done(vars.get(ids.get(varp)!) ?? 0) })), ...[...text('general/scripts/quests.rs2').matchAll(/send_quest_progress_colour\(questlist:(\w+), %(\w+), \^(\w+)\)/g)].flatMap(m => {
+        ['elemental_workshop', 'elemental_workshop_bits', v => !!(v >>> consts.get('elemental_workshop_complete')! & 1)], ['favour', 'onesmallfavour', v => v >= consts.get('favour_complete')!]];
+    return [...own.map(([id, varp, done]) => quest(id, vars => vars.get(ids.get(varp)!) ?? 0, done)), ...[...text('general/scripts/quests.rs2').matchAll(/send_quest_progress_colour\(questlist:(\w+), %(\w+), \^(\w+)\)/g)].flatMap(m => {
         const bit = bits.get(m[2]!), varp = ids.get(bit?.base ?? m[2]!), done = consts.get(m[3]!);
         if (varp === undefined || !done) return [];
         const progress = (v: number) => (bit ? (v >>> bit.from) & (2 ** (bit.to - bit.from + 1) - 1) : v);
-        return [{ name: names.get(m[1]!) ?? m[1]!, isDone: (vars: Map<number, number>) => progress(vars.get(varp) ?? 0) >= done }];
-    })];
+        return [quest(m[1]!, vars => progress(vars.get(varp) ?? 0), v => v >= done)];
+    })].sort((a, b) => a.y - b.y);
 }
 
 /** What the game says each item is worth: 1 where it says nothing, as for coins. */
@@ -94,13 +100,13 @@ export function decode(b: Buffer) {
 /** The bots with a folder here, and any other accounts asked for by name. */
 export function readBots(others: string[] = []): Record<string, Bot> {
     const db = new Database(`${SERVER}/engine/data/market.sqlite`, { readonly: true });
-    const quests = questList(), names = objNames(), kills = readKills(), out: Record<string, Bot> = {};
+    const quests = questList(), points = varpIds().get('qp')!, names = objNames(), kills = readKills(), out: Record<string, Bot> = {};
     for (const { owner, save } of db.query<{ owner: string; save: Uint8Array }, []>('SELECT owner, save FROM accounts').all()) {
         if (!others.includes(owner) && !existsSync(`${ROOT}/rs-sdk/bots/${owner}`)) continue;
         const s = decode(Buffer.from(save));
         // Anything it ever bid for on the exchange may be bought, so it isn't a find.
         const bought = new Set(db.query<{ item: number }, [string]>("SELECT DISTINCT item FROM offers WHERE side='buy' AND owner=?").all(owner).map(o => o.item));
-        const bot: Bot = { xp: {}, levels: {}, quests: quests.filter(q => q.isDone(s.vars)).map(q => q.name), rares: {}, coins: 0, counts: Object.fromEntries(kills.filter(k => k.bot === owner).map(k => [k.monster, k.kills])), bank: s.bank, inv: s.inv, worn: s.worn };
+        const bot: Bot = { xp: {}, levels: {}, quests: quests.filter(q => q.isDone(s.vars)).map(q => q.name), started: quests.filter(q => q.isStarted(s.vars)).map(q => q.name), points: s.vars.get(points) ?? 0, rares: {}, coins: 0, counts: Object.fromEntries(kills.filter(k => k.bot === owner).map(k => [k.monster, k.kills])), bank: s.bank, inv: s.inv, worn: s.worn };
         SKILLS.forEach((n, i) => { if (n) { bot.xp[n] = Math.floor(s.stats[i]! / 10); bot.levels[n] = level(s.stats[i]!); } });
         for (const [id, n] of s.items) {
             const name = names.get(id) ?? '';
