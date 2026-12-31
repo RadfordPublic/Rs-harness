@@ -93,7 +93,7 @@ cd rs-sdk && bun install && cd server/webclient && bun install
 cd ../../.. && git commit -am "Bump rs-sdk"
 ```
 
-`server.*` rebuilds the browser client after an update. Stop the server first, and back up
+`server.*` rebuilds the browser client and game content after an update. Stop the server first, and back up
 `rs-sdk/server/engine/data/` (player saves and the Grand Exchange).
 
 Update when a script fails with "Client out of date" or the lite client exits with code 3. That
