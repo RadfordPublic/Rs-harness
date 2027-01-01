@@ -30,6 +30,13 @@ export function demons(log: string): Pick<Kills, 'kills' | 'loot'> {
     return { kills, loot };
 }
 
+/** Barrows chests opened with bots/sam/barrows.ts, and what was in them. It logs whole stacks, so the blood runes carried for Fire Wave aren't loot. */
+export function chests(log: string): Pick<Kills, 'kills' | 'loot'> {
+    const loot: Record<string, number> = {}, found = [...log.matchAll(/^\d+s CHEST: (?!nothing)(.+?) \| hp /gm)];
+    for (const [, items] of found) for (const [, item, n] of items!.matchAll(/(?:^|, )(.+?) x(\d+)(?=, |$)/g)) if (item !== 'Blood rune') loot[item!] = (loot[item!] ?? 0) + Number(n);
+    return { kills: found.length, loot };
+}
+
 /** The queen is a team kill, so she has one count. Coins are from the drills, and the arrows mostly the archers' own. */
 export function teamKills(p: { kills: number; deaths: Record<string, number>; loot: Record<string, number> }) {
     return { kills: p.kills, deaths: Object.values(p.deaths).reduce((a, b) => a + b, 0), loot: Object.fromEntries(Object.entries(p.loot).filter(([k]) => !/^(coins|(rune|adamant) arrow)$/i.test(k))) };
@@ -46,6 +53,12 @@ export function readKills(): Kills[] {
     for (const [bot, file] of DEMON_LOGS) {
         const d = existsSync(`${BOTS}/${file}`) && demons(readFileSync(`${BOTS}/${file}`, 'utf8'));
         if (d && d.kills) out.push({ monster: 'abyssal demons', bot, ...d });
+    }
+    // shortcut: counts the logs still there, so starting a run over an old log loses its chests; give barrows.ts a progress file when that matters.
+    const barrows = Map.groupBy([...new Bun.Glob('*/barrows*.log').scanSync(BOTS)], f => f.split(/[\\/]/)[0]!);
+    for (const [bot, files] of barrows) {
+        const c = chests(files.map(f => readFileSync(`${BOTS}/${f}`, 'utf8')).join('\n'));
+        if (c.kills) out.unshift({ monster: 'Barrows chests', bot, ...c });
     }
     return out;
 }

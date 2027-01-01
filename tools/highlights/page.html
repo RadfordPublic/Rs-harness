@@ -61,6 +61,17 @@ tbody tr+tr>*{border-top:1px solid var(--line)}.n{text-align:right;font-variant-
 .pick img{width:22px;height:22px;object-fit:contain}
 #board td:first-child{width:3.5em}.max{font-weight:700}
 
+/* Quests: the game's own journal, in its own colours. The mark says the same as the colour. */
+.log{display:grid;gap:3px;padding:6px;background:var(--stone);border:2px solid var(--edge)}
+.log a{display:grid;grid-template-columns:44px 1fr auto;gap:0 10px;align-items:center;padding:6px 8px 6px 6px;background:var(--stone2);color:#f3ead7;font:700 15px/1.3 var(--head);text-decoration:none}.log a:hover{background:var(--lit)}
+.log .face{width:44px;height:44px;grid-row:1/3}.log b{font-size:18px;font-variant-numeric:tabular-nums}.log i{grid-column:2/-1;height:6px;background:var(--edge)}.log i::before{content:'';display:block;height:100%;width:var(--w);background:#3fd13f}
+.log [aria-current]{background:#ffe139;color:#201a10}.log [aria-current] i::before{background:#2c8a22}
+.journal{background:var(--stone);color:#ffe86b;padding:4px 14px 16px}.journal h3{font:700 16px/1.4 var(--head);margin:12px 0 6px;color:#f99b15}
+.journal ul{columns:3;column-gap:18px}.key{display:flex;flex-wrap:wrap;gap:4px 18px;padding-top:8px}.journal li,.key span{break-inside:avoid;padding:3px 0 3px 22px;position:relative;font-size:13px;line-height:1.5;color:#ff8d78}.journal ::before{position:absolute;left:0;font-weight:700}
+.key .todo{padding-left:0}.journal .done{color:#4be04b}.journal .done::before{content:'✓'}.journal .going{color:#ff0}.journal .going::before{content:'…'}
+.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.more{justify-self:start;min-height:44px;padding:8px 18px;margin:12px;border:2px solid var(--edge);background:var(--stone);color:#ffe86b;font:700 15px/1.2 var(--head)}.more:hover{background:var(--lit)}
+
 /* Bossing */
 .target{display:grid;grid-template-columns:1.3fr 1fr;gap:4px 18px;padding:12px;background:#fff;align-items:start}.target .scene{max-width:none}.target .say{padding:0}
 .tally{font:700 17px/1.3 var(--head)}.tally b{font-size:52px;line-height:1;margin-right:4px}
@@ -88,17 +99,17 @@ button.slot:hover,button.slot.on{background:#665a47}
 .photo{position:relative}.photo img,.soon{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;border:2px solid var(--edge)}
 .soon{display:grid;place-items:center;background:var(--alt);color:var(--soft);font:700 18px/1.4 var(--head)}
 figcaption{font-size:12px;color:var(--soft);margin-top:6px}
-.quests{color:var(--soft);font-size:13px;margin-top:10px}.about{font:700 clamp(18px,2.2vw,22px)/1.35 var(--head)}
+.about{font:700 clamp(18px,2.2vw,22px)/1.35 var(--head)}
 .intro dl{margin-top:12px;border-top:1px solid var(--line)}.intro dl div{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--line)}.intro dd{font-weight:700;font-variant-numeric:tabular-nums}
 .sheet{display:grid;grid-template-columns:1.1fr .85fr .85fr 1.5fr;gap:14px;padding:0 12px 12px;align-items:start}
 .sheet h4{font:700 15px/1.4 var(--head);margin-bottom:5px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.sheet h4 span{font:400 12px/1.7 Verdana,sans-serif;color:var(--soft)}
 
-@media(max-width:900px){.mast{position:static;padding:14px 0}.mast p{max-width:none}.sheet{grid-template-columns:1fr 1fr}.kill{grid-template-columns:1fr 1fr}.kill>:last-child{grid-column:1/-1}}
+@media(max-width:900px){.mast{position:static;padding:14px 0}.mast p{max-width:none}.sheet{grid-template-columns:1fr 1fr}.kill{grid-template-columns:1fr 1fr}.kill>:last-child{grid-column:1/-1}.journal ul{columns:2}}
 @media(max-width:640px){
-h1{font-size:38px}.team{margin:0 -12px;padding-bottom:22px}.team a{padding-bottom:5px;font-size:12px}[role=tablist]{gap:2px;margin:0 -12px;padding:4px 12px 0}[role=tab]{flex:1 1 auto;padding:8px 4px;font-size:14px}[role=tabpanel]{padding:8px}
+h1{font-size:38px}.team{margin:0 -12px;padding-bottom:22px}.team a{padding-bottom:5px;font-size:12px}[role=tablist]{gap:2px;margin:0 -12px;padding:4px 12px 0}[role=tab]{flex:1 1 auto;padding:8px 2px;font-size:clamp(12px,3.6vw,14px)}[role=tabpanel]{padding:8px}
 .post{grid-template-columns:1fr;margin:0 8px}
 .by{grid-template-columns:auto 1fr;gap:0 10px;border-right:0;border-bottom:1px solid var(--line)}.by .face{width:56px;height:56px;grid-row:1/4;margin:0}.say{padding:12px}
-.scores{grid-template-columns:1fr}.pick{grid-template-columns:repeat(7,1fr)}.pick button{justify-content:center;min-height:44px;padding:2px}.pick button:first-child{min-height:40px}.pick span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.pick button:first-child span{position:static;clip-path:none;width:auto;height:auto}
+.scores{grid-template-columns:1fr}.log{grid-template-columns:1fr 1fr}.log a{grid-template-columns:32px 1fr auto;font-size:13px}.log .face{width:32px;height:32px}.log b{font-size:15px}.journal{padding:2px 10px 12px}.journal ul{column-gap:10px}.journal li,.key span{font-size:12px;padding-left:16px}.pick{grid-template-columns:repeat(7,1fr)}.pick button{justify-content:center;min-height:44px;padding:2px}.pick button:first-child{min-height:40px}.pick span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.pick button:first-child span{position:static;clip-path:none;width:auto;height:auto}
 th,td{padding:8px 6px}#board td:first-child{width:2.6em}.who{gap:8px;font-size:15px}
 .target{grid-template-columns:1fr;gap:12px}.jump{grid-template-columns:repeat(4,1fr)}.jump a{font-size:13px}.kill{grid-template-columns:1fr}
 .intro{grid-template-columns:1fr;padding:10px}.sheet{grid-template-columns:1fr 1fr;padding:0 10px 10px;gap:12px}.sheet>.wide{grid-column:1/-1}}
@@ -109,6 +120,7 @@ th,td{padding:8px 6px}#board td:first-child{width:2.6em}.who{gap:8px;font-size:1
 <main>
 <div role="tabpanel" id="p-updates" aria-labelledby="t-updates"></div>
 <div role="tabpanel" id="p-highscores" aria-labelledby="t-highscores" hidden></div>
+<div role="tabpanel" id="p-quests" aria-labelledby="t-quests" hidden></div>
 <div role="tabpanel" id="p-bossing" aria-labelledby="t-bossing" hidden></div>
 <div role="tabpanel" id="p-players" aria-labelledby="t-players" hidden></div>
 </main><!--ABOUT--><!--FOOT--></div>
@@ -121,16 +133,19 @@ const stack=c=>c<2?'':c<1e5?`<small>${c}</small>`:c<1e7?`<small class="k">${Math
 const img=(k,alt='')=>`<img class="item" src="${D.icons[k]}" alt="${esc(alt)}" width="36" height="32">`;
 const slot=i=>{const w=i.name+(i.count>1?`: ${n(i.count)}`:'');return`<button type="button" class="slot" data-w="${esc(w)}" aria-label="${esc(w)}" tabindex="-1"><img src="${D.icons[i.k]}" alt="" width="32" height="32">${stack(i.count)}</button>`};
 const grid=(cls,label,cells,hint='Point at or tap an item to see what it is.')=>`<div class="grid ${cls}" role="group" aria-label="${label}">${cells}</div><p class="what" aria-live="polite">${hint}</p>`;
-// A square cut out of the bot's picture. In a portrait it stands in the middle.
-const face=c=>{if(!c.photo)return`<span class="face none" aria-hidden="true">${esc(c.name[0])}</span>`;const[x,y]=c.photo.hello?[.5,.25]:c.face,at=(f,z)=>Math.min(100,Math.max(0,(f*z-.5)/(z-1)*100));return`<span class="face" aria-hidden="true" style="background-image:url('${esc(c.photo.src)}');background-position:${at(x,5.7)}% ${at(y,3.8)}%"></span>`};
+// A square cut out of the bot's picture. In a portrait it stands in the middle, just below what it says.
+const face=c=>{if(!c.photo)return`<span class="face none" aria-hidden="true">${esc(c.name[0])}</span>`;const[x,y]=c.photo.hello?[.5,.285]:c.face,at=(f,z)=>Math.min(100,Math.max(0,(f*z-.5)/(z-1)*100));return`<span class="face" aria-hidden="true" style="background-image:url('${esc(c.photo.src)}');background-position:${at(x,5.7)}% ${at(y,3.8)}%"></span>`};
 const who=id=>`<a href="#players/${id}">${esc(cast[id].name)}</a>`;
 $('team').innerHTML=`<img src="${esc(D.team.src)}" alt="${esc(D.team.alt)}" width="1600" height="705">${D.team.at.map(([id,x])=>`<a href="#players/${id}" style="left:${x}%"><span>${esc(cast[id].name)}</span></a>`).join('')}`;
 
 const scene=p=>`<img class="scene" src="${esc(p.src)}" alt="${esc(p.alt)}" width="900" height="600" loading="lazy">`;
 
-// Updates
-$('p-updates').innerHTML=`<section class="board"><h2>Updates <small>Newest first</small></h2>${D.posts.map((p,i)=>{const c=cast[p.by];return`${p.at===D.posts[i-1]?.at?'':`<h3 class="day">${p.at}</h3>`}<details class="thread" id="${p.id}"${i?'':' open'}><summary>${img(p.item)}<span><b>${esc(p.title)}</b><small>${c?`Posted by ${esc(c.name)}`:'Race desk'}</small></span></summary>
-<article class="post${c?'':' news'}">${c?`<div class="by">${face(c)}${who(p.by)}<span>${esc(c.rank)}</span><span>Total level ${n(sum(c.levels))}</span></div>`:''}<div class="say"><p>${esc(p.text)}</p>${p.photo?scene(p.photo):''}${p.table?`<table><thead><tr>${p.table.head.map((h,i)=>`<th scope="col"${i===1||i===2?' class="n"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${p.table.rows.map(r=>`<tr>${r.map((v,i)=>i?`<td${i<3?' class="n"':''}>${esc(v)}</td>`:`<th scope="row">${esc(v)}</th>`).join('')}</tr>`).join('')}</tbody></table>`:''}${p.facts.length?`<ul class="facts">${p.facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`:''}</div></article></details>`}).join('')}</section>`;
+// Updates: the newest dozen, the rest behind a button
+const thread=(p,i)=>{const c=cast[p.by];return`${p.at===D.posts[i-1]?.at?'':`<h3 class="day">${p.at}</h3>`}<details class="thread" id="${p.id}"${i?'':' open'}><summary>${img(p.item)}<span><b>${esc(p.title)}</b><small>${c?`Posted by ${esc(c.name)}`:'Race desk'}</small></span></summary>
+<article class="post${c?'':' news'}">${c?`<div class="by">${face(c)}${who(p.by)}<span>${esc(c.rank)}</span><span>Total level ${n(sum(c.levels))}</span></div>`:''}<div class="say"><p>${esc(p.text)}</p>${p.photo?scene(p.photo):''}${p.table?`<table><thead><tr>${p.table.head.map((h,i)=>`<th scope="col"${i===1||i===2?' class="n"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${p.table.rows.map(r=>`<tr>${r.map((v,i)=>i?`<td${i<3?' class="n"':''}>${esc(v)}</td>`:`<th scope="row">${esc(v)}</th>`).join('')}</tr>`).join('')}</tbody></table>`:''}${p.facts.length?`<ul class="facts">${p.facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`:''}</div></article></details>`},NEW=12,threads=D.posts.map(thread);
+$('p-updates').innerHTML=`<section class="board"><h2>Updates <small>Newest first</small></h2>${threads.slice(0,NEW).join('')}${threads.length>NEW?`<button type="button" class="more" id="more">Show ${threads.length-NEW} older updates</button><div id="older" hidden>${threads.slice(NEW).join('')}</div>`:''}</section>`;
+const older=()=>{$('older').hidden=false;$('more').hidden=true};
+if($('more'))$('more').onclick=()=>{older();$('older').querySelector('summary').focus()};
 
 // Highscores
 $('p-highscores').innerHTML=`<div class="scores"><div class="pick" role="group" aria-label="Choose a skill">${['Total',...ORDER].map(s=>`<button type="button" data-s="${s}">${D.skills[s]?`<img src="${D.skills[s]}" alt="">`:''}<span>${s==='Total'?'Total level':s}</span></button>`).join('')}</div><section class="board" id="board" aria-live="polite"></section></div>`;
@@ -139,16 +154,23 @@ $('board').innerHTML=`<h2>${s==='Total'?'Total level':s} <small>From the server'
 for(const b of document.querySelectorAll('.pick button'))b.setAttribute('aria-pressed',b.dataset.s===s)}
 document.querySelector('.pick').onclick=e=>{const b=e.target.closest('button');if(b)location.hash=b.dataset.s==='Total'?'highscores':`highscores/${b.dataset.s.toLowerCase()}`};
 
+// Quests
+const done=c=>D.quests.filter(q=>c.quests.includes(q.name)).length,ALL=D.quests.length,questers=D.cast.toSorted((a,b)=>done(b)-done(a));
+$('p-quests').innerHTML=`<div class="scores"><nav class="log" aria-label="Whose quests">${questers.map(c=>`<a href="#quests/${c.id}">${face(c)}<span>${esc(c.name)}</span><b>${done(c)}</b><i style="--w:${done(c)/ALL*100}%"></i></a>`).join('')}</nav><section class="board" id="journal" aria-live="polite"></section></div>`;
+function journal(c){const li=q=>{const s=c.quests.includes(q.name)?'done':c.started.includes(q.name)?'going':'';return`<li class="${s}">${esc(q.name)}<span class="sr">, ${{done:'done',going:'started'}[s]??'not started'}</span></li>`},part=(name,free)=>`<h3>${name}</h3><ul>${D.quests.filter(q=>q.free===free).map(li).join('')}</ul>`;
+$('journal').innerHTML=`<h2>${esc(c.name)}: ${done(c)} of ${ALL} quests <small>${n(c.points)} quest points</small></h2><div class="journal"><p class="key" aria-hidden="true"><span class="done">Done</span><span class="going">Started</span><span class="todo">Not started</span></p>${part('Free quests',true)}${part('Members quests',false)}</div>`;
+for(const a of document.querySelectorAll('.log a'))a.hash===`#quests/${c.id}`?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current')}
+
 // Bossing
 const T=D.queen;
 $('p-bossing').innerHTML=`<section class="board"><h2>Team boss: ${esc(T.monster)}</h2><div class="target">${scene(T.photo)}<div class="say"><p class="tally"><b>${T.kills}</b> kills, ${T.deaths?`${T.deaths} ${T.deaths===1?"death":"deaths"}`:'no deaths'}</p><p>${esc(T.text)}</p><p>${esc(T.prize)}</p><ul class="facts"><li>The team: ${T.team.map(who).join(', ')}</li></ul><div>${grid('drops',`Best drops from the ${esc(T.monster)}`,T.loot.map(slot).join(''),esc(T.loot.map(i=>i.name).join(', ')))}</div></div></div></section>
-<section class="board"><h2>Kill counts <small>From the bots' own logs, ${D.checked}</small></h2>${D.kills.map(k=>`<div class="kill"><h3>${esc(cap(k.monster))}${k.by[0].note?`<small>${esc(k.by[0].note)}</small>`:''}</h3><ul class="tallies">${k.by.map(b=>`<li><span>${who(b.bot)}${b.deaths===undefined?'':`<small>${b.deaths?`${b.deaths} ${b.deaths===1?"death":"deaths"}`:'No deaths'}</small>`}</span><b>${n(b.kills)}</b></li>`).join('')}</ul><div>${grid('drops',`Best drops from ${esc(k.monster)}`,k.loot.map(slot).join(''),esc(k.loot.map(i=>i.name).join(', ')))}</div></div>`).join('')}</section>`;
+<section class="board"><h2>Kills and chests <small>From the bots' own logs, ${D.checked}</small></h2>${D.kills.map(k=>`<div class="kill"><h3>${esc(cap(k.monster))}${k.by[0].note?`<small>${esc(k.by[0].note)}</small>`:''}</h3><ul class="tallies">${k.by.map(b=>`<li><span>${who(b.bot)}${b.deaths===undefined?'':`<small>${b.deaths?`${b.deaths} ${b.deaths===1?"death":"deaths"}`:'No deaths'}</small>`}</span><b>${n(b.kills)}</b></li>`).join('')}</ul><div>${grid('drops',`Best drops from ${esc(k.monster)}`,k.loot.map(slot).join(''),esc(k.loot.map(i=>i.name).join(', ')))}</div></div>`).join('')}</section>`;
 
 // Players
 const WORN=[0,[0,'Head'],0,[1,'Cape'],[2,'Neck'],[13,'Ammo'],[3,'Weapon'],[4,'Body'],[5,'Shield'],0,[7,'Legs'],0,[9,'Hands'],[10,'Feet'],[12,'Ring']];
 $('p-players').innerHTML=`<nav class="jump" aria-label="Players">${D.cast.map(c=>`<a href="#players/${c.id}">${face(c)}${esc(c.name)}</a>`).join('')}</nav>${D.cast.map(c=>`<article class="board card" id="${c.id}"><h2>${esc(c.name)} <small>${esc(c.rank)}</small></h2>
 <div class="intro"><figure class="photo">${c.photo?`<img src="${esc(c.photo.src)}" alt="${esc(c.photo.hello?`${c.name} in the game, saying: ${c.hello}`:c.shot)}" width="900" height="600" loading="lazy">`:`<div class="soon">${c.friend?'No photo yet':'Photo coming'}</div>`}<figcaption>${c.photo?.hello?`Wearing ${esc(c.outfit.join(', ').toLowerCase())}.`:c.photo?`${esc(c.shot)}. A portrait in best gear is coming.`:''}</figcaption></figure>
-<div><p class="about">${esc(c.about)}</p><dl>${[['Total level',sum(c.levels)],['Skills at 99',Object.values(c.levels).filter(l=>l===99).length],['Quests done',c.quests.length],['Coins',c.coins]].map(([k,v])=>`<div><dt>${k}</dt><dd>${n(v)}</dd></div>`).join('')}</dl>${c.quests.length?`<p class="quests">Quests: ${esc(c.quests.join(', '))}</p>`:''}${D.live?`<p><a href="${D.live}${encodeURIComponent(c.id)}" target="_blank" rel="noopener">Watch ${esc(c.name)} live</a></p>`:''}</div></div>
+<div><p class="about">${esc(c.about)}</p><dl>${[['Total level',sum(c.levels)],['Skills at 99',Object.values(c.levels).filter(l=>l===99).length],['Quests done',`<a href="#quests/${c.id}">${done(c)} of ${ALL}</a>`],['Quest points',c.points],['Coins',c.coins]].map(([k,v])=>`<div><dt>${k}</dt><dd>${typeof v==='number'?n(v):v}</dd></div>`).join('')}</dl>${D.live?`<p><a href="${D.live}${encodeURIComponent(c.id)}" target="_blank" rel="noopener">Watch ${esc(c.name)} live</a></p>`:''}</div></div>
 <div class="sheet"><div class="wide"><h4>Stats</h4><ul class="grid lv">${ORDER.map(s=>`<li title="${s}"><img src="${D.skills[s]}" alt="${s}">${c.levels[s]}</li>`).join('')}</ul></div>
 <div><h4>Wearing now</h4>${grid('worn','Worn gear',WORN.map(w=>{if(!w)return'<div></div>';const i=c.worn.find(i=>i.slot===w[0]);return`<div class="cell" title="${w[1]}">${i?slot(i):''}</div>`}).join(''))}</div>
 <div><h4>Inventory</h4>${grid('inv','Inventory',Array.from({length:28},(_,s)=>{const i=c.inv.find(i=>i.slot===s);return i?slot(i):'<div class="slot"></div>'}).join(''))}</div>
@@ -160,15 +182,16 @@ const on=b=>{g.querySelector('.on')?.classList.remove('on');b.classList.add('on'
 for(const type of ['pointerover','click','focusin'])g.addEventListener(type,e=>{const b=e.target.closest('button.slot');if(b)on(b)});
 g.onkeydown=e=>{const cols=getComputedStyle(g).gridTemplateColumns.split(' ').length,d={ArrowRight:1,ArrowLeft:-1,ArrowDown:cols,ArrowUp:-cols}[e.key],i=S.indexOf(document.activeElement);if(!d||i<0)return;e.preventDefault();const t=S[Math.min(S.length-1,Math.max(0,i+d))];S[i].tabIndex=-1;t.tabIndex=0;t.focus()}}
 
-// Tabs live in the address: #bossing, #highscores/slayer, #players/<bot>, #updates/<thread>
-const TABS=['updates','highscores','bossing','players'],list=document.querySelector('[role=tablist]');
+// Tabs live in the address: #bossing, #highscores/slayer, #quests/<bot>, #players/<bot>, #updates/<thread>
+const TABS=['updates','highscores','quests','bossing','players'],list=document.querySelector('[role=tablist]');
 list.innerHTML=TABS.map(t=>`<button type="button" role="tab" id="t-${t}" aria-controls="p-${t}">${cap(t)}</button>`).join('');
 function show(){const[a,b]=location.hash.slice(1).split('/'),tab=TABS.includes(a)?a:'updates';
 for(const t of TABS){$('p-'+t).hidden=t!==tab;$('t-'+t).ariaSelected=t===tab;$('t-'+t).tabIndex=t===tab?0:-1}
 if(tab==='highscores')scores(ORDER.find(s=>s.toLowerCase()===b)??'Total');
+if(tab==='quests')journal(cast[b]??questers[0]);
 if(tab==='players'){const p=cast[b]?b:D.cast[0].id;for(const c of D.cast)$(c.id).hidden=c.id!==p;for(const a of document.querySelectorAll('.jump a'))a.hash===`#players/${p}`?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current');if(b)list.scrollIntoView();return}
-const el=b&&tab==='updates'&&$(b);if(el){if(el.tagName==='DETAILS')el.open=true;el.scrollIntoView()}}
+const el=b&&tab==='updates'&&$(b);if(el){if(el.closest('#older'))older();if(el.tagName==='DETAILS')el.open=true;el.scrollIntoView()}}
 list.onclick=e=>{const t=e.target.closest('[role=tab]');if(t)location.hash=t.id.slice(2)};
-list.onkeydown=e=>{const i=TABS.findIndex(t=>$('t-'+t)===document.activeElement),j={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:3}[e.key];if(j===undefined)return;e.preventDefault();const t=TABS[(j+4)%4];$('t-'+t).focus();location.hash=t};
+list.onkeydown=e=>{const i=TABS.findIndex(t=>$('t-'+t)===document.activeElement),j={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:TABS.length-1}[e.key];if(j===undefined)return;e.preventDefault();const t=TABS[(j+TABS.length)%TABS.length];$('t-'+t).focus();location.hash=t};
 addEventListener('hashchange',show);show();
 }</script></body></html>

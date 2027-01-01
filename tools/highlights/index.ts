@@ -6,7 +6,7 @@ import { readKills, readQueen } from './kills';
 import { NEWS, QUEEN, races, TEAM, type Photo, type Post } from './news';
 import { fact, fallback, FRIENDS, PERSONAS } from './personas';
 import { ABOUT, FOOT, HEAD, leak, TOP } from './public';
-import { objCosts, objIds, objNames, RARE, readBots, SKILLS, type Bot } from './save';
+import { objCosts, objIds, objNames, questList, RARE, readBots, SKILLS, type Bot } from './save';
 
 // Builds highlights/reel.html, the bots' forum: updates, highscores, boss kills and a profile for each bot, plus what they
 // achieved since you last looked. Run by highlights.ps1 / .sh.
@@ -77,9 +77,10 @@ const data = {
         monster, by: by.toSorted((a, b) => b.kills - a.kills).map(({ bot, kills, deaths, note }) => ({ bot, kills, deaths, note })),
         loot: await drops(by.reduce((all, { loot }) => { for (const [k, n] of Object.entries(loot)) all[k] = (all[k] ?? 0) + n; return all; }, {} as Record<string, number>)),
     }))),
+    quests: [...new Map(questList().map(({ name, free }) => [name, { name, free }])).values()],
     cast: await Promise.all([...Object.entries(bots).sort(([a], [b]) => Number(b === 'sam') - Number(a === 'sam')), ...Object.entries(everyone).filter(([b]) => b in FRIENDS)].map(async ([bot, b]) => {
         const { lines: _, ...p } = FRIENDS[bot] ? { lines: undefined, friend: true, ...FRIENDS[bot] } : persona(bot);
-        return { id: bot, name: title(bot), ...p, photo: photo(bot), xp: b.xp, levels: b.levels, quests: b.quests, coins: b.coins, stacks: b.bank?.length ?? 0,
+        return { id: bot, name: title(bot), ...p, photo: photo(bot), xp: b.xp, levels: b.levels, quests: b.quests, started: b.started!, points: b.points!, coins: b.coins, stacks: b.bank?.length ?? 0,
             bank: await bank(b), inv: await Promise.all(b.inv!.map(([slot, item, n]) => icon(item, n, slot))), worn: await Promise.all(b.worn!.map(([slot, item, n]) => icon(item, n, slot))) };
     })),
 };

@@ -10,6 +10,9 @@ export type Post = { id: string; at: string; by?: string; item: string; title: s
 const WHIP: Photo = { file: 'queen-whip.jpg', alt: 'Three fighters around the Kalphite Queen in her flying form, with two kalphite guardians behind them' };
 
 export const NEWS: Post[] = [
+    { id: 'eight-new-quests', at: '2026-12-31T23:08+11:00', by: 'sam', item: 'Ancient staff', title: 'EIGHT new quests!',
+        text: 'I finished every quest! I checked! ZERO left! And then the server went and added eight more! I am not even mad! I am putting my boots back on!',
+        facts: ['The server now has 77 quests, up from 69', 'New: Desert Treasure, The Feud, The Golem, Roving Elves, Between a Rock, Mountain Daughter, Ghosts Ahoy and One Small Favour', 'Also new: the Barrows brothers and Ancient Magicks'] },
     { id: 'dragon-square-shield', at: '2026-12-31T07:18+11:00', by: 'sam', item: 'Dragon sq shield', title: 'THE SHIELD IS WHOLE!',
         text: 'Two halves! One shield! I found the left half on a demon, and then a shop said the right half was for heroes only! So I did every quest there is! I hit it with a hammer and now it is a SHIELD!',
         facts: ["Bought the right half at the Legends' Guild for 750,000 coins", "Joined the two halves at the anvils in Seers' Village", 'The left half dropped on 27 December, four days earlier', "Also new: the cape of legends, and a rune full helm smithed from Samherb's runite bars"] },
