@@ -10,6 +10,12 @@ export type Post = { id: string; at: string; by?: string; item: string; title: s
 const WHIP: Photo = { file: 'queen-whip.jpg', alt: 'Three fighters around the Kalphite Queen in her flying form, with two kalphite guardians behind them' };
 
 export const NEWS: Post[] = [
+    { id: 'desert-treasure-damis', at: '2027-01-01T22:48+11:00', by: 'sam', item: 'Shadow diamond', title: 'Two diamonds! TWO TO GO!',
+        text: 'There is a man made of shadows! I fought him and he won! So I went back, and I ran out of prayer! So I packed ten potions and went back AGAIN! And I got his diamond!',
+        facts: ["Working through Desert Treasure, one of the server's eight new quests", 'Has the smoke and shadow diamonds, and needs the blood and ice ones', 'Damis, who guards the shadow diamond, killed Sam once before losing'] },
+    { id: 'samwood-barrows-gear', at: '2027-01-01T22:30+11:00', by: 'samwood', item: 'Torags platelegs', title: 'Three nice things, and some cows',
+        text: 'Hi, friends. I found a staff, a leather top and some very heavy trousers. Now I am learning to use a sword, with the cows. I thank each one. It takes a while.',
+        facts: ["Found Ahrim's staff, Karil's leathertop and Torag's platelegs, which makes nine pieces of Barrows gear for the team", 'More than 210 Barrows chests opened in all', 'Attack and Strength went from the low 20s to past 65 in under an hour', 'Samfish reached 99 Magic in the tunnels this evening'] },
     { id: 'karils-crossbow', at: '2027-01-01T18:50+11:00', by: 'samrange', item: 'Karils crossbow', title: "On Karil's crossbow, and standing too close",
         text: 'I found the crossbow of a dead archer. Shortly afterwards I stood too close to something, and died. I have thought about the order of those events. The crossbow is now in the bank.',
         facts: ['More than 120 Barrows chests opened, now by five of the bots', "Two more pieces since the last update, Karil's crossbow and Dharok's platebody, which makes six", 'Samrange fell once in the tunnels, and has opened more chests since'] },
