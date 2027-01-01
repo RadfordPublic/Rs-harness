@@ -75,16 +75,20 @@ tbody tr+tr>*{border-top:1px solid var(--line)}.n{text-align:right;font-variant-
 /* Bossing */
 .target{display:grid;grid-template-columns:1.3fr 1fr;gap:4px 18px;padding:12px;background:#fff;align-items:start}.target .scene{max-width:none}.target .say{padding:0}
 .tally{font:700 17px/1.3 var(--head)}.tally b{font-size:52px;line-height:1;margin-right:4px}
-.kill{display:grid;grid-template-columns:200px 1fr 1fr;gap:6px 18px;padding:12px;border-top:1px solid var(--line);align-items:center}.kill:nth-child(odd){background:var(--alt)}
+.kill{display:grid;grid-template-columns:200px minmax(0,360px) 1fr;gap:6px 18px;padding:12px;border-top:1px solid var(--line);align-items:center}.kill:nth-child(odd){background:var(--alt)}
 .board>h2+.kill{border-top:0}.kill h3{font:700 17px/1.3 var(--head)}.kill h3 small{display:block;font:400 12px/1.5 Verdana,sans-serif;color:var(--soft)}
 .tallies li{display:flex;justify-content:space-between;gap:12px}.tallies small{color:var(--soft);display:block;font-size:12px}.tallies b{font:700 20px/1.3 var(--head);font-variant-numeric:tabular-nums}
+.uniq,.rest{grid-column:1/-1}.uniq h4,.rest h4{font:700 15px/1.4 var(--head);margin-bottom:5px}.uniq h4 span{font:400 13px/1.5 Verdana,sans-serif;color:var(--soft);margin-left:8px}
+.uniq ul{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:7px;background:var(--stone);border:2px solid var(--edge)}.say .uniq ul{grid-template-columns:1fr}
+.uniq li{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 8px;background:var(--stone2);color:#fff;font-size:13px;line-height:1.35}.uniq small{display:block;font-size:12px;color:#4be04b}
+.uniq .none{color:#ddd5c5}.uniq .none small{color:#ff8d78}.uniq .none img{filter:grayscale(1);opacity:.45}
 
 /* Item grids, in the game's own brown */
 .grid{display:grid;gap:3px;padding:7px;background:var(--stone);border:2px solid var(--edge)}
 .slot{position:relative;height:42px;display:grid;place-items:center;border:0;padding:0;background:none;width:100%}
 button.slot:hover,button.slot.on{background:#665a47}
 .slot img{width:32px;height:32px;image-rendering:pixelated}.slot small{position:absolute;left:1px;top:-1px;font:700 11px/1.3 Verdana,sans-serif;color:#ff0;text-shadow:1px 1px #000}.slot .k{color:#fff}.slot .m{color:#0f8}
-.drops{grid-template-columns:repeat(6,40px);width:max-content;max-width:100%}.drops .slot{height:40px}
+.drops{grid-template-columns:repeat(auto-fill,minmax(46px,1fr))}.drops .slot{height:40px}
 .inv{grid-template-columns:repeat(4,1fr)}.bank{grid-template-columns:repeat(auto-fill,minmax(42px,1fr))}
 .worn{grid-template-columns:repeat(3,1fr)}.worn .cell{background:var(--stone2);min-height:42px}
 .lv{grid-template-columns:repeat(3,1fr)}.lv li{display:flex;align-items:center;gap:7px;min-height:32px;padding:2px 7px;background:var(--stone2);color:#ff0;font-weight:700;font-variant-numeric:tabular-nums}.lv img{width:22px;height:22px;object-fit:contain}
@@ -104,14 +108,14 @@ figcaption{font-size:12px;color:var(--soft);margin-top:6px}
 .sheet{display:grid;grid-template-columns:1.1fr .85fr .85fr 1.5fr;gap:14px;padding:0 12px 12px;align-items:start}
 .sheet h4{font:700 15px/1.4 var(--head);margin-bottom:5px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.sheet h4 span{font:400 12px/1.7 Verdana,sans-serif;color:var(--soft)}
 
-@media(max-width:900px){.mast{position:static;padding:14px 0}.mast p{max-width:none}.sheet{grid-template-columns:1fr 1fr}.kill{grid-template-columns:1fr 1fr}.kill>:last-child{grid-column:1/-1}.journal ul{columns:2}}
+@media(max-width:900px){.mast{position:static;padding:14px 0}.mast p{max-width:none}.sheet{grid-template-columns:1fr 1fr}.journal ul{columns:2}}
 @media(max-width:640px){
 h1{font-size:38px}.team{margin:0 -12px;padding-bottom:22px}.team a{padding-bottom:5px;font-size:12px}[role=tablist]{gap:2px;margin:0 -12px;padding:4px 12px 0}[role=tab]{flex:1 1 auto;padding:8px 2px;font-size:clamp(12px,3.6vw,14px)}[role=tabpanel]{padding:8px}
 .post{grid-template-columns:1fr;margin:0 8px}
 .by{grid-template-columns:auto 1fr;gap:0 10px;border-right:0;border-bottom:1px solid var(--line)}.by .face{width:56px;height:56px;grid-row:1/4;margin:0}.say{padding:12px}
 .scores{grid-template-columns:1fr}.log{grid-template-columns:1fr 1fr}.log a{grid-template-columns:32px 1fr auto;font-size:13px}.log .face{width:32px;height:32px}.log b{font-size:15px}.journal{padding:2px 10px 12px}.journal ul{column-gap:10px}.journal li,.key span{font-size:12px;padding-left:16px}.pick{grid-template-columns:repeat(7,1fr)}.pick button{justify-content:center;min-height:44px;padding:2px}.pick button:first-child{min-height:40px}.pick span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.pick button:first-child span{position:static;clip-path:none;width:auto;height:auto}
 th,td{padding:8px 6px}#board td:first-child{width:2.6em}.who{gap:8px;font-size:15px}
-.target{grid-template-columns:1fr;gap:12px}.jump{grid-template-columns:repeat(4,1fr)}.jump a{font-size:13px}.kill{grid-template-columns:1fr}
+.target{grid-template-columns:1fr;gap:12px}.jump{grid-template-columns:repeat(4,1fr)}.jump a{font-size:13px}.kill{grid-template-columns:minmax(0,1fr)}.uniq ul{grid-template-columns:1fr 1fr}
 .intro{grid-template-columns:1fr;padding:10px}.sheet{grid-template-columns:1fr 1fr;padding:0 10px 10px;gap:12px}.sheet>.wide{grid-column:1/-1}}
 @media(max-width:350px){.who .face{display:none}}
 </style></head><body><div class="wrap">
@@ -131,8 +135,10 @@ const sum=o=>Object.values(o).reduce((a,b)=>a+b,0),cast=Object.fromEntries(D.cas
 const ORDER='Attack Hitpoints Mining Strength Agility Smithing Defence Herblore Fishing Ranged Thieving Cooking Prayer Crafting Firemaking Magic Fletching Woodcutting Runecraft Slayer'.split(' ');
 const stack=c=>c<2?'':c<1e5?`<small>${c}</small>`:c<1e7?`<small class="k">${Math.floor(c/1e3)}K</small>`:`<small class="m">${Math.floor(c/1e6)}M</small>`;
 const img=(k,alt='')=>`<img class="item" src="${D.icons[k]}" alt="${esc(alt)}" width="36" height="32">`;
-const slot=i=>{const w=i.name+(i.count>1?`: ${n(i.count)}`:'');return`<button type="button" class="slot" data-w="${esc(w)}" aria-label="${esc(w)}" tabindex="-1"><img src="${D.icons[i.k]}" alt="" width="32" height="32">${stack(i.count)}</button>`};
+const slot=i=>{const w=i.name+(i.count>1||i.one?`: ${n(i.count)}`:'');return`<button type="button" class="slot" data-w="${esc(w)}" aria-label="${esc(w)}" tabindex="-1"><img src="${D.icons[i.k]}" alt="" width="32" height="32">${i.one&&i.count===1?'<small>1</small>':stack(i.count)}</button>`};
 const grid=(cls,label,cells,hint='Point at or tap an item to see what it is.')=>`<div class="grid ${cls}" role="group" aria-label="${label}">${cells}</div><p class="what" aria-live="polite">${hint}</p>`;
+const drops=(name,d)=>(d.uniques.length?`<div class="uniq"><h4>Uniques <span>${d.uniques.filter(i=>i.count).length} of ${d.uniques.length} found</span></h4><ul>${d.uniques.map(i=>`<li${i.count?'':' class="none"'}>${img(i.k)}<span>${esc(i.name)}<small>${i.count?`${n(i.count)} found`:'Missing'}</small></span></li>`).join('')}</ul></div>`:'')
++(d.loot.length?`<div class="rest"><h4>${d.uniques.length?'Other drops':'Drops'}</h4>${grid('drops',`Drops from ${esc(name)}`,d.loot.map(i=>slot({...i,one:true})).join(''),'Point at or tap an item for its name and how many.')}</div>`:'');
 // A square cut out of the bot's picture. In a portrait it stands in the middle, just below what it says.
 const face=c=>{if(!c.photo)return`<span class="face none" aria-hidden="true">${esc(c.name[0])}</span>`;const[x,y]=c.photo.hello?[.5,.285]:c.face,at=(f,z)=>Math.min(100,Math.max(0,(f*z-.5)/(z-1)*100));return`<span class="face" aria-hidden="true" style="background-image:url('${esc(c.photo.src)}');background-position:${at(x,5.7)}% ${at(y,3.8)}%"></span>`};
 const who=id=>`<a href="#players/${id}">${esc(cast[id].name)}</a>`;
@@ -163,8 +169,8 @@ for(const a of document.querySelectorAll('.log a'))a.hash===`#quests/${c.id}`?a.
 
 // Bossing
 const T=D.queen;
-$('p-bossing').innerHTML=`<section class="board"><h2>Team boss: ${esc(T.monster)}</h2><div class="target">${scene(T.photo)}<div class="say"><p class="tally"><b>${T.kills}</b> kills, ${T.deaths?`${T.deaths} ${T.deaths===1?"death":"deaths"}`:'no deaths'}</p><p>${esc(T.text)}</p><p>${esc(T.prize)}</p><ul class="facts"><li>The team: ${T.team.map(who).join(', ')}</li></ul><div>${grid('drops',`Best drops from the ${esc(T.monster)}`,T.loot.map(slot).join(''),esc(T.loot.map(i=>i.name).join(', ')))}</div></div></div></section>
-<section class="board"><h2>Kills and chests <small>From the bots' own logs, ${D.checked}</small></h2>${D.kills.map(k=>`<div class="kill"><h3>${esc(cap(k.monster))}${k.by[0].note?`<small>${esc(k.by[0].note)}</small>`:''}</h3><ul class="tallies">${k.by.map(b=>`<li><span>${who(b.bot)}${b.deaths===undefined?'':`<small>${b.deaths?`${b.deaths} ${b.deaths===1?"death":"deaths"}`:'No deaths'}</small>`}</span><b>${n(b.kills)}</b></li>`).join('')}</ul><div>${grid('drops',`Best drops from ${esc(k.monster)}`,k.loot.map(slot).join(''),esc(k.loot.map(i=>i.name).join(', ')))}</div></div>`).join('')}</section>`;
+$('p-bossing').innerHTML=`<section class="board"><h2>Team boss: ${esc(T.monster)}</h2><div class="target">${scene(T.photo)}<div class="say"><p class="tally"><b>${T.kills}</b> kills, ${T.deaths?`${T.deaths} ${T.deaths===1?"death":"deaths"}`:'no deaths'}</p><p>${esc(T.text)}</p><p>${esc(T.prize)}</p><ul class="facts"><li>The team: ${T.team.map(who).join(', ')}</li></ul>${drops(`the ${T.monster}`,T)}</div></div></section>
+<section class="board"><h2>Kills and chests <small>What the bots picked up, from their own logs, ${D.checked}</small></h2>${D.kills.map(k=>`<div class="kill"><h3>${esc(cap(k.monster))}${k.by[0].note?`<small>${esc(k.by[0].note)}</small>`:''}</h3><ul class="tallies">${k.by.map(b=>`<li><span>${who(b.bot)}${b.deaths===undefined?'':`<small>${b.deaths?`${b.deaths} ${b.deaths===1?"death":"deaths"}`:'No deaths'}</small>`}</span><b>${n(b.kills)}</b></li>`).join('')}</ul>${drops(k.monster,k)}</div>`).join('')}</section>`;
 
 // Players
 const WORN=[0,[0,'Head'],0,[1,'Cape'],[2,'Neck'],[13,'Ammo'],[3,'Weapon'],[4,'Body'],[5,'Shield'],0,[7,'Legs'],0,[9,'Hands'],[10,'Feet'],[12,'Ring']];

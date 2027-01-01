@@ -13,7 +13,7 @@ const CAMELOT_TELEPORT = 1174;   // content/pack/interface.pack
 const FOOD_RE = /^shark$/i, POT = /^prayer potion\(\d\)$/i, LEGS = /^dragon platelegs$/i, DRAGON = /^(steel|iron) dragon$/i, AXE = /^rune axe$/i;
 const WEAR = [/^abyssal whip$/i, /^dragonfire shield$/i, /^dragon med helm$/i, /^amulet of strength$/i, /^rune platebody$/i, /^(rune|dragon) platelegs$/i];
 const BOOSTS = [['Attack', /^super attack\(\d\)$/i], ['Strength', /^super strength\(\d\)$/i]] as const;
-const LOOT = /^(dragon (platelegs|spear|med helm)|shield left half|half of a key|dragonstone|rune (?!essence|dart).*|runite bar|adamant kiteshield|(blood|soul|law|death|nature) rune|coins|uncut .*)$/i;
+const LOOT = /^(dragon (platelegs|plateskirt|spear|med helm)|shield left half|half of a key|dragonstone|rune (?!essence|dart).*|runite bar|adamant kiteshield|(blood|soul|law|death|nature) rune|coins|uncut .*)$/i;
 // Each barrier: walk to `from`, click the thing at `at`, and be past it.
 const BARRIERS: { from: Pt; at: Pt; past: (p: Pt) => boolean }[] = [
     { from: { x: 2691, z: 9564 }, at: { x: 2690, z: 9564 }, past: p => p.x <= 2689 },
