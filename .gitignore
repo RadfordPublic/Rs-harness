@@ -24,3 +24,6 @@ bots/**/DONE
 
 # Highlight reel output (tools/highlights)
 /highlights/
+
+# Your local model settings (LOCAL-MODELS.md)
+/Modelfile

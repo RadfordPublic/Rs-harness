@@ -35,6 +35,6 @@ if ($args.Count -gt 0) {
 }
 
 if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
-    Write-Host 'Note: Claude Code not found. Install it: npm install -g @anthropic-ai/claude-code'
+    Write-Host 'Note: Claude Code not found. Install it: npm install -g @anthropic-ai/claude-code, or run a free model on your PC: LOCAL-MODELS.md'
 }
 Write-Host 'Setup done. Start playing with: .\play.ps1'

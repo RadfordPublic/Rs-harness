@@ -1,0 +1,18 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "ollama/rs-local:latest",
+  "providers": {
+    "ollama": {
+      "models": { "rs-local:latest": { "limit": { "context": 65536, "output": 8192 } } }
+    }
+  },
+  "policies": [
+    { "action": "provider.use", "resource": "*", "effect": "deny" },
+    { "action": "provider.use", "resource": "ollama", "effect": "allow" }
+  ],
+  "permissions": [
+    { "action": "shell", "resource": "*", "effect": "ask" },
+    { "action": "rs-agent_execute_code", "resource": "*", "effect": "ask" }
+  ],
+  "instructions": ["{env:RS_GUIDE}"]
+}

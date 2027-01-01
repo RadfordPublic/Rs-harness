@@ -10,6 +10,8 @@ scripts and notes stay in this repo.
 - **git**
 - **[Bun](https://bun.sh)** (the setup script installs it if it's missing)
 - **[Claude Code](https://code.claude.com)**: `npm install -g @anthropic-ai/claude-code`
+- Or, with no subscription: a free model on your own PC. See [LOCAL-MODELS.md](LOCAL-MODELS.md), and
+  start with the [animated introduction](https://radford.engineer/local-models/).
 - A browser. The MCP server opens a game client tab for each bot.
 
 ## Setup (once)
@@ -78,6 +80,7 @@ bun sdk/cli.ts mybotname                    # check position, inventory, skills
 | `rs-sdk/` | Upstream rs-sdk (submodule). Don't edit it here. |
 | `bots/<name>/` | Your bot scripts, tracked in git. `bot.env` is gitignored. |
 | `tools/bots-sync.ts` | `save` copies `rs-sdk/bots` to `bots/`; `restore` copies the other way but keeps files that are newer in `rs-sdk/bots`. Logs, progress and flag files are not copied. |
+| `LOCAL-MODELS.md` / `how-it-works.html` / `opencode.json` | Playing with a free model on your own PC: the guide, the introduction and the settings. |
 | `setup.*` / `play.*` / `client.*` / `server.*` / `watch.*` | Setup, launch Claude, start a headless client, run a local server, open a bot in your browser. |
 | `highlights.*` / `world.ps1` / `social.ps1` | The bots' page; live 3D view; bots that chat and set prices. |
 | `share.*` | Share your local server with friends over Tailscale. |

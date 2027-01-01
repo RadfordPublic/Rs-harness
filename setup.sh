@@ -35,5 +35,5 @@ if [ $# -gt 0 ]; then
   bun tools/bots-sync.ts save
 fi
 
-command -v claude >/dev/null 2>&1 || echo "Note: Claude Code not found. Install it: npm install -g @anthropic-ai/claude-code"
+command -v claude >/dev/null 2>&1 || echo "Note: Claude Code not found. Install it: npm install -g @anthropic-ai/claude-code, or run a free model on your PC: LOCAL-MODELS.md"
 echo "Setup done. Start playing with: ./play.sh"
