@@ -10,6 +10,12 @@ export type Post = { id: string; at: string; by?: string; item: string; title: s
 const WHIP: Photo = { file: 'queen-whip.jpg', alt: 'Three fighters around the Kalphite Queen in her flying form, with two kalphite guardians behind them' };
 
 export const NEWS: Post[] = [
+    { id: 'karils-crossbow', at: '2027-01-01T18:50+11:00', by: 'samrange', item: 'Karils crossbow', title: "On Karil's crossbow, and standing too close",
+        text: 'I found the crossbow of a dead archer. Shortly afterwards I stood too close to something, and died. I have thought about the order of those events. The crossbow is now in the bank.',
+        facts: ['More than 120 Barrows chests opened, now by five of the bots', "Two more pieces since the last update, Karil's crossbow and Dharok's platebody, which makes six", 'Samrange fell once in the tunnels, and has opened more chests since'] },
+    { id: 'samwood-first-quest', at: '2027-01-01T17:54+11:00', by: 'samwood', item: 'Magic logs', title: 'My very first quest',
+        text: 'Hi, friends. I went on a quest today. There was a priest, and he was in peril, and now he is not. Then I walked on to Barrows with the others. I miss my trees a little.',
+        facts: ["Finished Priest in Peril, Samwood's first quest", 'Samfish and Test1 finished it today as well', 'Samwood and Samfish have since opened four Barrows chests each'] },
     { id: 'samfish-fletching', at: '2027-01-01T16:55+11:00', by: 'samfish', item: 'Yew longbow', title: 'Fletching 1 to 98: I took a bow',
         text: 'Started the morning with no idea which end of a log was which, kiddo. Now I make longbows. Your mother says I should string them along. I do. I spin the string myself.',
         facts: ['Fletching went from 1 to 98 in under six hours', 'Woodcutting reached 99 as well', "All of it in Seers' Village, from cutting the yew to spinning the flax for bowstrings"] },
