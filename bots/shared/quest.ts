@@ -144,7 +144,9 @@ export function questing(bot: BotActions, sdk: BotSDK) {
         const got = () => sdk.getInventory().filter(i => i.id === id).reduce((a, i) => a + i.count, 0);
         if (got() >= n) return;
         await go(t, `${keeper}'s shop`, 3);
-        if (!(await bot.openShop(keeper)).success) throw new Error(`${keeper}'s shop won't open`);
+        let shop = await bot.openShop(keeper);
+        for (let i = 0; i < 2 && !shop.success; i++) { await bot.closeInterface(); await sdk.waitForTicks(4); shop = await bot.openShop(keeper); }   // he wanders, and someone may be talking to him
+        if (!shop.success) throw new Error(`${keeper}'s shop won't open: ${shop.message}`);
         await bot.buyFromShop(item, n - got()); await bot.closeShop();
         if (got() < n) throw new Error(`only ${got()} of ${n} ${item} bought: ${last()}`);
     }
