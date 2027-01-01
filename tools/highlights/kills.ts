@@ -1,5 +1,14 @@
 import { existsSync, readFileSync } from 'fs';
 
+// What only that monster drops, by the server's own tables (barrows.enum, kalphite_queen.rs2, king_black_dragon.rs2 and so on).
+export const UNIQUES: Record<string, string[]> = {
+    'Barrows chests': ['ahrim', 'dharok', 'guthan', 'karil', 'torag', 'verac'].flatMap(b => ['head', 'body', 'legs', 'weapon'].map(p => `barrows_${b}_${p}`)),
+    'Kalphite Queen': ['dragon_chainbody'],
+    'King Black Dragons': ['dragon_med_helm'],
+    'steel and iron dragons': ['dragon_platelegs', 'dragon_plateskirt'],
+    'abyssal demons': ['abyssal_whip'],
+};
+
 // What each bot has killed: from its scripts' progress files, and from the log where a script keeps no file.
 const BOTS = `${import.meta.dir}/../../rs-sdk/bots`;
 export type Kills = { monster: string; bot: string; kills: number; deaths?: number; note?: string; loot: Record<string, number> };

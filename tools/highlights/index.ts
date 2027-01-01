@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname } from 'path';
 import { loadProgress, saveProgress } from '../../bots/shared/progress';
 import { diff, type Event } from './events';
-import { readKills, readQueen } from './kills';
+import { readKills, readQueen, UNIQUES } from './kills';
 import { NEWS, QUEEN, races, TEAM, type Photo, type Post } from './news';
 import { fact, fallback, FRIENDS, PERSONAS } from './personas';
 import { ABOUT, FOOT, HEAD, leak, TOP } from './public';
@@ -47,9 +47,15 @@ async function icon(item: number, count = 1, slot?: number): Promise<Icon> {
 const idOf = (item: string) => { const i = ids.get(item); if (i === undefined) throw new Error(`no item called ${item}`); return i; };
 /** The 40 stacks worth most. */
 const bank = (b: Bot) => Promise.all((b.bank ?? []).toSorted((x, y) => y[1] * costs.get(y[0])! - x[1] * costs.get(x[0])!).slice(0, 40).map(([item, count]) => icon(item, count)));
-/** The best drops: the rare ones, then the six worth most apiece. */
-const drops = (loot: Record<string, number>) => Promise.all(Object.entries(loot).map(([name, n]) => [idOf(name), n, (RARE.test(name) ? 1e9 : 0) + costs.get(idOf(name))!] as const)
-    .sort((a, b) => b[2] - a[2]).slice(0, 6).map(([item, n]) => icon(item, n)));
+/** Its uniques, found or not, then everything else: the rare ones first, then by what one is worth. */
+async function drops(monster: string, loot: Record<string, number>) {
+    const mine = (UNIQUES[monster] ?? []).map(idOf), found = new Map(Object.entries(loot).map(([name, n]) => [idOf(name), n]));
+    return {
+        uniques: await Promise.all(mine.map(async item => ({ ...await icon(item), count: found.get(item) ?? 0 }))),
+        loot: await Promise.all([...found].filter(([item]) => !mine.includes(item)).map(([item, n]) => [item, n, (RARE.test(names.get(item)!) ? 1e9 : 0) + costs.get(item)!] as const)
+            .sort((a, b) => b[2] - a[2]).map(([item, n]) => icon(item, n))),
+    };
+}
 // Picked by hand into highlights/cast: <bot>-hello.jpg is the portrait from pose.ts, <bot>.jpg an older picture from the job (shots.ts).
 function photo(b: string) {
     const kind = ['-hello', ''].find(k => existsSync(`${DIR}/cast/${b}${k}.jpg`));
@@ -72,10 +78,10 @@ const kills = Map.groupBy(readKills(), k => k.monster);
 const data = {
     live: publicFile ? undefined : 'http://localhost:3000/?follow=', checked: day(at), skills, icons, team: { ...scene(TEAM), at: TEAM.at },
     posts: await Promise.all(posts.map(async p => ({ ...p, at: day(p.at), photo: p.photo && scene(p.photo), item: (await icon(idOf(p.item))).k }))),
-    queen: { ...QUEEN, kills: queen.kills, deaths: queen.deaths, photo: scene(QUEEN.photo), loot: await drops(queen.loot) },
+    queen: { ...QUEEN, kills: queen.kills, deaths: queen.deaths, photo: scene(QUEEN.photo), ...await drops(QUEEN.monster, queen.loot) },
     kills: await Promise.all([...kills].map(async ([monster, by]) => ({
         monster, by: by.toSorted((a, b) => b.kills - a.kills).map(({ bot, kills, deaths, note }) => ({ bot, kills, deaths, note })),
-        loot: await drops(by.reduce((all, { loot }) => { for (const [k, n] of Object.entries(loot)) all[k] = (all[k] ?? 0) + n; return all; }, {} as Record<string, number>)),
+        ...await drops(monster, by.reduce((all, { loot }) => { for (const [k, n] of Object.entries(loot)) all[k] = (all[k] ?? 0) + n; return all; }, {} as Record<string, number>)),
     }))),
     quests: [...new Map(questList().map(({ name, free }) => [name, { name, free }])).values()],
     cast: await Promise.all([...Object.entries(bots).sort(([a], [b]) => Number(b === 'sam') - Number(a === 'sam')), ...Object.entries(everyone).filter(([b]) => b in FRIENDS)].map(async ([bot, b]) => {

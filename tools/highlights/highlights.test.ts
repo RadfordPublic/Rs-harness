@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import type { Race } from '../../bots/race/racer';
 import { diff } from './events';
-import { chests, demons, teamKills } from './kills';
+import { chests, demons, teamKills, UNIQUES } from './kills';
 import { NEWS, raceResult } from './news';
 import { PERSONAS } from './personas';
 import { leak } from './public';
-import { decode, level, questList, RARE, type Bot } from './save';
+import { decode, level, objIds, objNames, questList, RARE, type Bot } from './save';
 
 // bun test ./tools/highlights
 const bot = (o: Partial<Bot> = {}): Bot => ({ xp: { Slayer: 0 }, levels: { Slayer: 1 }, quests: [], rares: {}, coins: 0, counts: {}, ...o });
@@ -40,6 +40,12 @@ test('barrows: only chests with something in them, without the blood runes it br
 });
 test('the queen: deaths added up, drill coins and own arrows left out', () => {
     expect(teamKills({ kills: 11, deaths: { a: 1, b: 2 }, loot: { Coins: 240, 'Rune arrow': 413, 'Adamant arrow': 15, 'Rune chainbody': 2 } })).toEqual({ kills: 11, deaths: 3, loot: { 'Rune chainbody': 2 } });
+});
+test('every unique is an item in the game, and Barrows has its 24', () => {
+    const names = objNames(), ids = objIds(names), all = Object.values(UNIQUES).flat().map(u => names.get(ids.get(u)!));
+    expect(all.every(Boolean)).toBe(true);
+    expect([UNIQUES['Barrows chests']!.length, new Set(all).size]).toEqual([24, 29]);
+    expect(all).toContain('Veracs plateskirt');
 });
 test('a race is news only once all three are done', () => {
     const r = (model: string, coins: number) => ({ model, coins, start: 0, end: 4.08 * 36e5, deaths: 0, levels: { Mining: 74, Attack: 1 } }) as unknown as Race;
