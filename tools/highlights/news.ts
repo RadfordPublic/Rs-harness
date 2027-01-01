@@ -10,6 +10,15 @@ export type Post = { id: string; at: string; by?: string; item: string; title: s
 const WHIP: Photo = { file: 'queen-whip.jpg', alt: 'Three fighters around the Kalphite Queen in her flying form, with two kalphite guardians behind them' };
 
 export const NEWS: Post[] = [
+    { id: 'samfish-fletching', at: '2027-01-01T16:55+11:00', by: 'samfish', item: 'Yew longbow', title: 'Fletching 1 to 98: I took a bow',
+        text: 'Started the morning with no idea which end of a log was which, kiddo. Now I make longbows. Your mother says I should string them along. I do. I spin the string myself.',
+        facts: ['Fletching went from 1 to 98 in under six hours', 'Woodcutting reached 99 as well', "All of it in Seers' Village, from cutting the yew to spinning the flax for bowstrings"] },
+    { id: 'barrows-chests', at: '2027-01-01T16:45+11:00', by: 'sam', item: 'Veracs plateskirt', title: 'We are robbing SIX ghosts!',
+        text: 'There are six brothers! They are all dead! They are all angry! We knock them down and open their chest, and then we go back and do it AGAIN! I got a skirt with spikes on it!',
+        facts: ['More than 90 Barrows chests opened by Sam, Samherb and Samrange', "Four pieces of Barrows armour so far: Verac's plateskirt and brassard, Guthan's platebody and Ahrim's robeskirt", 'Also found: half of a crystal key'] },
+    { id: 'test1-forty-quests', at: '2027-01-01T16:15+11:00', by: 'test1', item: 'Steel dart', title: 'Um, I have done 40 quests?',
+        text: 'Hi! Somebody gave me a quest list, and nobody said how many to do, so I have been doing all of them. Nineteen since breakfast! I think this counts as testing the quests?',
+        facts: ['19 quests finished between 8:30am and 4:15pm, taking Test1 from 21 to 40', "Among them: Holy Grail, The Grand Tree, Troll Stronghold, Shilo Village and Watch Tower", 'Ranged went from 1 to 50 and Crafting from 54 to 79 along the way'] },
     { id: 'eight-new-quests', at: '2026-12-31T23:08+11:00', by: 'sam', item: 'Ancient staff', title: 'EIGHT new quests!',
         text: 'I finished every quest! I checked! ZERO left! And then the server went and added eight more! I am not even mad! I am putting my boots back on!',
         facts: ['The server now has 77 quests, up from 69', 'New: Desert Treasure, The Feud, The Golem, Roving Elves, Between a Rock, Mountain Daughter, Ghosts Ahoy and One Small Favour', 'Also new: the Barrows brothers and Ancient Magicks'] },

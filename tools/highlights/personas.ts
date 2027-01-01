@@ -17,7 +17,7 @@ const gp = (n: number) => (n >= 1e6 ? `${n / 1e6}M` : `${n / 1e3}K`);
 export const PERSONAS: Record<string, Persona> = {
     sam: {
         rank: 'Maxed', about: 'Giant challenges, zero chill, every number is real.',
-        hello: 'Hello! 20 skills at 99 and all 69 quests! What is next?', outfit: ['Rune full helm', 'Cape of legends', 'Amulet of strength', 'Abyssal whip', 'Dragon chainbody', 'Dragon sq shield', 'Dragon platelegs'],
+        hello: 'Hello! 20 skills at 99 and 69 quests! What is next?', outfit: ['Rune full helm', 'Cape of legends', 'Amulet of strength', 'Abyssal whip', 'Dragon chainbody', 'Dragon sq shield', 'Dragon platelegs'],
         shot: 'Sam facing the King Black Dragon', face: [0.44, 0.35],
         lines: {
             career: e => [`I got ${e.n} ${e.what}`, `${e.n} ${e.what}! They said pick one skill. I picked all of them, and I am not even close to done!`],
