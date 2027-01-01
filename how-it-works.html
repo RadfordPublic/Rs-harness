@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How a bot thinks</title>
+<meta name="description" content="An animated introduction to running an AI model on your own PC and letting it play a game bot.">
+<style>
+:root{color-scheme:light;--moss:#20271a;--stone:#3d352a;--stone2:#4f4537;--lit:#6b5d48;--edge:#221d16;--row:#edefe7;--alt:#dfe3d5;--line:#b4baa4;--ink:#1d1f17;--soft:#4d5344;--link:#8c1d14;--gold:#ffe86b;--sky:#a9cfdc;--leaf:#3f6b2c;--rune:#3f7f96;
+--head:'Trebuchet MS','Lucida Grande','Fira Sans',sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--moss);color:var(--ink);font:16px/1.6 Verdana,'DejaVu Sans',Geneva,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}ul,ol{list-style:none}
+h1,h2,h3{font-family:var(--head);line-height:1.1;letter-spacing:-.015em;text-wrap:balance}
+h1{font-size:clamp(34px,5.4vw,56px)}h2{font-size:clamp(27px,3.4vw,38px)}h3{font-size:20px;line-height:1.3}
+p{max-width:66ch}a{color:var(--link)}
+button{font:700 16px/1.25 var(--head);color:#fff;background:var(--stone);border:2px solid var(--edge);border-radius:4px;min-height:44px;padding:8px 16px;cursor:pointer}
+button:hover{background:var(--lit)}button[aria-pressed=true]{background:#ffe139;color:#201a10}
+:focus-visible{outline:3px solid #c2410c;outline-offset:3px}
+.in{max-width:1120px;margin:auto;padding:0 max(20px,env(safe-area-inset-left))}
+.band{padding:clamp(44px,6vw,80px) 0;background:var(--row)}.band.alt{background:var(--alt)}.band.dark{background:var(--moss);color:#eef0e6}.dark a{color:var(--gold)}
+.head{display:grid;gap:12px;margin-bottom:28px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.note{font-size:14px;color:var(--soft)}.dark .note{color:#c3cab3}
+
+/* Opening: the bot at work */
+.hero{background:var(--sky);position:relative}
+.hero .in{padding-top:clamp(24px,4vw,44px)}.hero h1{max-width:25ch}.hero p{margin-top:12px;max-width:62ch;font-size:17px}
+#scene{display:block;width:100%;height:clamp(250px,34vw,410px);margin-top:-30px}
+.say{font:700 22px var(--head);fill:#ff0;stroke:#000;stroke-width:4px;paint-order:stroke;text-anchor:middle}
+#bot{transition:transform 1.5s linear;transform:translateX(330px)}#bot.near{transform:translateX(742px)}
+#arm{transform-origin:0 -92px}.chop #arm{animation:chop .55s ease-in-out infinite alternate}
+.walk .leg{animation:leg .28s ease-in-out infinite alternate;transform-origin:0 -46px}.walk .leg.b{animation-direction:alternate-reverse}
+.leg{transform-box:view-box}
+@keyframes chop{from{transform:rotate(-62deg)}to{transform:rotate(28deg)}}
+@keyframes leg{from{transform:rotate(-20deg)}to{transform:rotate(20deg)}}
+.chop #crown{animation:shake .55s ease-in-out infinite alternate}#crown{transform-origin:900px 330px}
+@keyframes shake{from{transform:rotate(-.6deg)}to{transform:rotate(1deg)}}
+#logs{opacity:0;transform:translateY(-34px);transition:opacity .2s,transform .5s cubic-bezier(.3,1.4,.6,1)}#logs.on{opacity:1;transform:none}
+.loop{background:var(--stone);color:#f3ead7}.loop .in{padding-top:18px;padding-bottom:26px}
+#steps{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#steps button{width:100%;height:100%;text-align:left;background:var(--stone2);padding:10px 12px}#steps button:hover{background:var(--lit)}
+#steps [aria-current=step]{background:#ffe139;color:#201a10}
+.now{display:grid;grid-template-columns:1fr 1fr;gap:20px 32px;margin-top:18px;align-items:start}
+#what{min-height:5.2em}
+#code{margin:0;background:#15130f;color:#dfe9d0;border:2px solid var(--edge);padding:12px 14px;min-height:112px;font:14px/1.6 Consolas,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#code.typing::after{content:'';display:inline-block;width:8px;height:16px;background:var(--gold);vertical-align:-3px}
+.loop .row{margin-top:16px}.loop .row button{background:transparent;border-color:#a08c6c}.loop .row button:hover{background:var(--lit)}
+
+/* Next word */
+.guess{display:grid;grid-template-columns:1.1fr 1fr;gap:28px 48px;align-items:start}
+#line{font:700 clamp(22px,2.9vw,31px)/1.35 var(--head);min-height:4.1em;margin-bottom:16px}
+#line i{display:inline-block;width:2.4em;border-bottom:4px solid var(--link)}#line .new{animation:pop .35s}
+@keyframes pop{from{background:#ffe139}to{background:transparent}}
+#opts{display:grid;gap:8px}#opts button{display:grid;grid-template-columns:6.5em 1fr 3em;gap:12px;align-items:center;width:100%;text-align:left;background:#fff;color:var(--ink);border-color:var(--line)}
+#opts button:hover{border-color:var(--link)}#opts .n{text-align:right}
+.bar{height:18px;background:var(--alt);overflow:hidden}.bar b{display:block;height:100%;background:var(--rune);transform-origin:left;animation:grow .5s ease-out}
+@keyframes grow{from{transform:scaleX(0)}}
+
+/* Memory */
+fieldset{border:0;margin:0 0 18px;padding:0}legend{font:700 16px var(--head);margin-bottom:8px;padding:0}
+.card{position:relative;height:112px;border:3px solid var(--edge);background:repeating-linear-gradient(90deg,#fff 0 23px,#e6eadb 23px 24px);margin-top:8px;transition:width .5s}
+.fill{position:absolute;inset:0 auto 0 0;background:var(--rune);transition:width .5s;color:#fff;font:700 16px/1.25 var(--head);display:grid;align-content:center;padding-left:12px;white-space:nowrap}
+.over{position:absolute;inset:-3px auto -3px 100%;background:repeating-linear-gradient(135deg,var(--link) 0 10px,#b5443a 10px 20px);transition:width .5s}
+#fit{margin-top:18px;min-height:5em}#fit b{font:700 20px/1.3 var(--head);display:block}
+.pad{display:flex;height:84px;border:3px solid var(--edge);background:#fff;overflow:hidden}
+.pad span{display:grid;place-content:center;text-align:center;font:700 14px/1.2 var(--head);color:#fff;transition:width .6s;overflow:hidden}
+.key{display:grid;gap:6px;margin-top:14px}.key li{display:grid;grid-template-columns:18px 1fr auto;gap:10px;align-items:center;max-width:620px}.key i{width:18px;height:18px}.key .lost{text-decoration:line-through;color:var(--soft)}
+#padsay{margin-top:16px;font-weight:700;min-height:3.2em}
+
+/* Where it runs */
+.map{display:grid;grid-template-columns:1fr 90px 1fr;align-items:stretch;margin-top:22px}
+.place{border:3px solid #6b5d48;background:#2c3524;padding:18px;min-height:290px}.place h3{color:var(--gold);margin-bottom:12px}
+.chip{padding:10px 12px;background:var(--row);color:var(--ink);margin-top:8px;font-size:14px;line-height:1.4}.chip b{display:block;font:700 16px/1.3 var(--head)}
+.chip.server{background:#ffe139;animation:land .5s}@keyframes land{from{transform:translateY(-14px);opacity:.2}}
+.wire{position:relative;align-self:center;height:4px;background:#a08c6c}.wire.off{background:none}.wire b{position:absolute;top:-5px;left:0;width:14px;height:14px;background:#ffe139;animation:send 1.8s linear infinite}.wire.off b{display:none}
+@keyframes send{from{left:0}to{left:calc(100% - 14px)}}
+.sleep{color:#c3cab3}
+
+dl{display:grid;grid-template-columns:1fr 1fr;gap:0 48px}dl div{padding:16px 0;border-top:2px solid var(--line)}dt{font:700 20px/1.3 var(--head)}dd{margin-top:4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:28px 48px}.two ul{display:grid;gap:10px;margin-top:12px}.two li{padding-left:22px;position:relative}.two li::before{content:'';position:absolute;left:0;top:.55em;width:10px;height:10px;background:var(--leaf)}.two .no li::before{background:var(--link)}
+.go{counter-reset:s;display:grid;gap:14px;margin:4px 0 26px}.go li{counter-increment:s;display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:start}.go li::before{content:counter(s);font:700 22px/44px var(--head);text-align:center;background:var(--gold);color:#201a10}
+.cta{display:inline-block;background:#ffe139;color:#201a10!important;font:700 18px/1.3 var(--head);padding:14px 22px;border-radius:4px;text-decoration:none}.cta:hover{text-decoration:underline}
+footer{margin-top:40px;font-size:13px;color:#c3cab3}
+@media(max-width:760px){
+.now,.guess,.two,dl{grid-template-columns:1fr}
+#steps{grid-template-columns:1fr 1fr}#steps li:first-child{grid-column:1/-1}
+.map{grid-template-columns:1fr}.place{min-height:0}.wire{width:4px;height:44px;justify-self:center}.wire b{left:-5px;animation-name:down}
+@keyframes down{from{top:0}to{top:30px}}
+#opts button{grid-template-columns:5.5em 1fr 2.8em}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style></head><body>
+
+<header class="hero">
+<div class="in"><h1>How an AI on your own PC can play a game bot</h1>
+<p>A small program that predicts words can chop a tree, if something turns its words into actions. Here is that happening.</p></div>
+<svg id="scene" viewBox="0 0 1200 440" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A game bot in blue armour walks to a tree and chops it">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#6c8f3f"/><stop offset="1" stop-color="#44652a"/></linearGradient></defs>
+<path d="M-400 250Q-180 150 60 225T470 190T840 215T1240 165T1600 230V440H-400Z" fill="#8fb3a4"/>
+<g transform="translate(0 34)"><path d="M150 232v-96h20v-16h14v16h16v-16h14v16h16v-16h14v16h20v34h86v-34h20v-16h14v16h16v-16h14v16h16v-16h14v16h20v96z" fill="#8b9690"/><path d="M350 136h80v96h-34V136zM150 136h24v96h-24z" fill="#a3ada5" opacity=".6"/><path d="M288 232v-32q20-26 40 0v32z" fill="#56605a"/></g>
+<path d="M-400 290Q-120 205 210 258T760 240T1180 262T1600 240V440H-400Z" fill="#7ea05a"/>
+<path d="M-400 335Q0 275 420 315T1060 305T1600 325V440H-400Z" fill="url(#g)"/>
+<path d="M-400 420Q200 365 640 388T1600 372V440H-400Z" fill="#c2a974"/>
+<g id="trees"></g>
+<ellipse cx="910" cy="379" rx="105" ry="13" fill="#2f4a1d" opacity=".55"/>
+<path d="M868 380q16-60 10-130h48q-6 72 20 130z" fill="#6a4a2a"/><path d="M906 250h20q-6 72 20 130h-24q-20-60-16-130z" fill="#4c3420"/>
+<path d="M870 340l17-8v20z" fill="#e0bf86"/>
+<g id="crown"><path d="M770 205l42-82 74-50 92 24 62 76-16 74-88 36-104-8z" fill="#3f6b2c"/><path d="M770 205l42-82 74-50 20 70-60 80z" fill="#5c8c3d"/><path d="M906 143l72-46 62 76-16 74-88 36z" fill="#2f5421"/><path d="M846 223l60-80 50 82-20 58-104-8z" fill="#4a7a33"/></g>
+<g id="logs"><path d="M800 372h62v16h-62z" fill="#7a5632"/><ellipse cx="862" cy="380" rx="6" ry="8" fill="#dcb980"/><path d="M810 358h56v15h-56z" fill="#8f673e"/><ellipse cx="866" cy="365.500" rx="6" ry="7.500" fill="#e6c68e"/></g>
+<g id="bot"><g transform="translate(0 392)">
+<ellipse cx="0" cy="0" rx="42" ry="8" fill="#5b4b2b" opacity=".5"/>
+<g class="leg b"><path d="M-4-50h19l3 44h10v8H-3z" fill="#2c5f72"/></g><g class="leg"><path d="M-18-50h19l-1 44h9v8h-28z" fill="#3f7f96"/></g>
+<path d="M-24-108l10-8h28l10 8-5 62h-38z" fill="#4b93ab"/><path d="M4-116h10l10 8-5 62H4z" fill="#33697d"/><path d="M-20-58h40v9h-40z" fill="#5a3b1f"/>
+<path d="M-16-152q16-16 32 0l2 34q-18 10-36 0z" fill="#5ba6bf"/><path d="M4-159q8 1 12 7l2 34-14 5z" fill="#3b7589"/><path d="M0-142h18v6H0z" fill="#15232a"/><path d="M-4-158q-22-20-30 4 14-8 24 4z" fill="#5d2f8e"/>
+<g id="arm"><path d="M-6-98l12-6 34 26-7 11z" fill="#5ba6bf"/><path d="M30-82l6-5 30-34 7 6-33 38z" fill="#7a5632"/><path d="M58-132q22-2 30 20l-16 8-18-16z" fill="#c9d3d6"/><path d="M76-124q9 5 12 12l-16 8-5-5z" fill="#8b979b"/></g>
+<text class="say" id="chat" y="-178"></text></g></g>
+</svg>
+<div class="loop"><div class="in">
+<ol id="steps"></ol>
+<div class="now"><p id="what" aria-live="off">You ask for something in plain words. The model writes a few lines of code. A helper runs them on the bot, the game does the action, and the result goes back to the model. Then it goes round again.</p><pre id="code" tabindex="0" aria-label="What is passed along at this step">Chop one tree with mybot.</pre></div>
+<div class="row"><button id="play" type="button">Pause</button><button id="next" type="button">Next step</button></div>
+</div></div>
+</header>
+
+<main>
+<section class="band"><div class="in">
+<div class="head"><h2>A model guesses the next word, over and over</h2><p>That is all it does. It read a huge amount of text and code, and learned what tends to come next. Build a sentence by choosing its next word.</p></div>
+<div class="guess"><div><p id="line"></p><div class="row"><button id="auto" type="button">Let it choose</button><button id="reset" type="button">Start again</button></div></div>
+<div><div id="opts"></div><p class="note" style="margin-top:12px">Made-up chances, to show the idea. A real model weighs up thousands of word pieces, called tokens, each time.</p></div></div>
+<p style="margin-top:24px">Code is text too, so the same guessing writes <code>bot.chopTree(tree)</code>. It can also guess wrong and sound sure of itself. That's why each result goes back to it, and why you check its work.</p>
+</div></section>
+
+<section class="band alt"><div class="in">
+<div class="head"><h2>The model has to fit on your graphics card</h2><p>A model is one big file of numbers. To answer quickly, all of it has to sit in your graphics card's own memory, with room to spare. Try some combinations.</p></div>
+<fieldset><legend>Graphics card memory</legend><div class="row" id="cards"></div></fieldset>
+<fieldset><legend>Model</legend><div class="row" id="models"></div></fieldset>
+<div id="tank" style="overflow:hidden;padding:3px 0"><div class="card" id="card"><div class="fill" id="fill"></div><div class="over" id="over"></div></div></div>
+<p id="fit" aria-live="polite"></p>
+<p class="note">Sizes are the real downloads on Hugging Face, squeezed to about 4 bits per number ("Q4"). Whether one fits also depends on your settings and what else is running.</p>
+</div></section>
+
+<section class="band"><div class="in">
+<div class="head"><h2>Its working memory is a notepad that fills up</h2><p>A model remembers nothing between replies. Each time, it rereads a notepad holding its instructions and everything said so far. The notepad's size is called the context.</p></div>
+<fieldset><legend>Notepad size, in tokens</legend><div class="row" id="sizes"></div></fieldset>
+<div class="pad" id="pad"></div><ul class="key" id="key"></ul>
+<p id="padsay" aria-live="polite"></p>
+<p class="note">Rough sizes, at about four letters per token. The chat is an example. Ollama can start at 4k, so the guide sets 64k.</p>
+</div></section>
+
+<section class="band dark"><div class="in">
+<div class="head"><h2>The model stays on your PC. The game can be anywhere.</h2><p>The game world runs on a server. You can run that too, or connect to someone else's.</p></div>
+<div class="row" id="where"></div>
+<div class="map"><div class="place"><h3>Your PC</h3><div class="chip"><b>Ollama and the model</b>Does the thinking</div><div class="chip"><b>OpenCode</b>Where you type, and where you approve code</div><div class="chip"><b>Your bot and its scripts</b>Does the clicking</div><div id="here"></div></div>
+<div class="wire" id="wire"><b></b></div>
+<div class="place"><h3 id="thereName"></h3><div id="there"></div></div></div>
+<p id="wheresay" style="margin-top:18px;min-height:3.2em" aria-live="polite"></p>
+</div></section>
+
+<section class="band"><div class="in">
+<div class="head"><h2>Names you'll see in the guide</h2></div>
+<dl>
+<div><dt>Hugging Face</dt><dd>A free online library of models. You download yours from here.</dd></div>
+<div><dt>GGUF</dt><dd>The file type to look for. It packs a model into a form that home PCs can run.</dd></div>
+<div><dt>Q4</dt><dd>How hard the file is squeezed. Q4 is much smaller than the original and a little less accurate.</dd></div>
+<div><dt>Ollama</dt><dd>The program that loads the model and answers requests, a bit like a music player for model files.</dd></div>
+<div><dt>OpenCode</dt><dd>The app you type into. It gives the model its tools and asks you before running code.</dd></div>
+<div><dt>rs-sdk</dt><dd>The toolkit that turns code like "chop tree" into moves in the game, plus the game server itself.</dd></div>
+</dl></div></section>
+
+<section class="band alt"><div class="in">
+<div class="head"><h2>What to expect from a home model</h2></div>
+<div class="two"><div><h3>It works well when you</h3><ul><li>Ask for one small job at a time</li><li>Save scripts that work, and run them again without the model</li><li>Paste errors back and ask for one fix</li></ul></div>
+<div class="no"><h3>It struggles when you</h3><ul><li>Ask a small model for a whole quest in one go</li><li>Pick a model too big for your graphics card</li><li>Approve code without reading it, because it runs on your PC</li></ul></div></div>
+<p style="margin-top:28px">There's no subscription, and the model runs on your own machine. The big paid models are still better at long, tricky jobs.</p>
+</div></section>
+
+<section class="band dark"><div class="in">
+<div class="head"><h2>Set yours up</h2><p>The guide has every command, for Windows, Mac and Linux.</p></div>
+<ol class="go"><li><p><b>Pick a model</b> that fits your graphics card.</p></li><li><p><b>Install the tools</b> and download the model.</p></li><li><p><b>Choose a server:</b> your own, a friend's or the public demo.</p></li><li><p><b>Ask for one tree.</b> Then save the script and let it run.</p></li></ol>
+<a class="cta" href="https://github.com/RadfordPublic/Rs-harness/blob/main/LOCAL-MODELS.md">Open the setup guide</a>
+<footer>A personal project for private rs-sdk servers, not the real game. Not affiliated with or endorsed by Jagex, Hugging Face, Ollama or OpenCode.</footer>
+</div></section>
+</main>
+
+<script>{
+const $=id=>document.getElementById(id),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const pick=(box,list,start,fn)=>{const set=i=>{[...box.children].forEach((b,n)=>b.setAttribute('aria-pressed',n===i));fn(list[i])};
+ box.innerHTML=list.map(x=>`<button type="button">${x.label}</button>`).join('');[...box.children].forEach((b,i)=>b.onclick=()=>set(i));set(start)};
+
+// Background trees
+$('trees').innerHTML=[[40,.5],[560,.42],[640,.55],[1110,.62],[1180,.5],[-90,.6]].map(([x,s])=>`<g transform="translate(${x} 318) scale(${s})"><path d="M-9 0v-46H9V0z" fill="#5a3f25"/><path d="M-58-40L0-170 58-40z" fill="#4a7a33"/><path d="M0-170L58-40H8z" fill="#35601f"/></g>`).join('');
+
+// The loop
+const STEPS=[
+ {name:'You ask',what:'You type what you want in plain words. Small, clear jobs work best.',code:'Chop one tree with mybot.',ms:3200},
+ {name:'The model writes',what:'The model can’t see or touch the game. It can only write, so it writes a few lines of code, one piece at a time.',code:'const tree = sdk.findNearbyLoc(/^tree$/i);\nreturn await bot.chopTree(tree);',ms:5600,type:true,chat:'...'},
+ {name:'You approve',what:'OpenCode shows you the code and waits. Once you say yes, it passes the code to the bot’s toolkit.',code:'Run this on mybot?\n  Yes',ms:3400},
+ {name:'The bot acts',what:'The toolkit turns the code into real moves. The bot walks to the tree and starts chopping.',code:'walk to the tree\nchop\nchop\nchop',ms:5600,chat:'Chopping!'},
+ {name:'The result returns',what:'What happened goes back to the model as text. It reads it and decides what to write next, and the loop starts again.',code:'It worked.\nInventory: 1 logs',ms:4200,chat:'Got logs'}];
+$('steps').innerHTML=STEPS.map((s,i)=>`<li><button type="button">${i+1}. ${s.name}</button></li>`).join('');
+const btns=[...$('steps').querySelectorAll('button')],bot=$('bot'),scene=$('scene');
+let at=0,playing=!calm,timer,typer,acts=[];
+const show=i=>{at=i;clearTimeout(timer);clearInterval(typer);acts.forEach(clearTimeout);acts=[];const s=STEPS[i];
+ btns.forEach((b,n)=>n===i?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));
+ $('what').textContent=s.what;$('chat').textContent=s.chat||'';$('code').classList.remove('typing');
+ if(s.type&&!calm){const t=s.code.match(/\s*[\w$]+|\s*[^\w\s]/g);let n=0;$('code').textContent='';$('code').classList.add('typing');typer=setInterval(()=>{$('code').textContent=t.slice(0,++n).join('');if(n>=t.length){clearInterval(typer);$('code').classList.remove('typing')}},120)}
+ else $('code').textContent=s.code;
+ scene.classList.remove('walk','chop');$('logs').classList.toggle('on',i===4);bot.classList.toggle('near',i>2);
+ if(i===3){scene.classList.add('walk');acts.push(setTimeout(()=>{scene.classList.remove('walk');scene.classList.add('chop')},calm?0:1500))}
+ if(playing)timer=setTimeout(()=>show((i+1)%5),s.ms)};
+const setPlay=p=>{playing=p;$('play').textContent=p?'Pause':'Play'};
+btns.forEach((b,i)=>b.onclick=()=>{setPlay(false);show(i)});
+$('next').onclick=()=>{setPlay(false);show((at+1)%5)};
+$('play').onclick=()=>{setPlay(!playing);playing?show((at+1)%5):clearTimeout(timer)};
+setPlay(playing);show(0);
+
+// Next word
+const WORDS={start:[['tree',46,'t'],['bank',31,'b'],['river',17,'r'],['moon',1,'m']],
+ t:[['and',58,'ta'],['to',27,'tt'],['.',12,0]],ta:[['chops',71,'tc'],['waits',16,'w'],['sings',2,'w']],tc:[['it',63,'w'],['wood',29,'w'],['cheese',1,'w']],tt:[['chop',66,'tc'],['rest',21,'w'],['argue',1,'w']],
+ b:[['to',55,'bt'],['and',33,'ba'],['.',10,0]],bt:[['store',52,'bs'],['sell',24,'bs'],['dance',1,'w']],ba:[['opens',49,'bs'],['stores',38,'bs'],['eats',1,'bs']],bs:[['it',57,'w'],['logs',31,'w'],['clouds',1,'w']],
+ r:[['to',61,'rt'],['and',26,'ra'],['.',11,0]],rt:[['fish',72,'w'],['drink',18,'w'],['vote',1,'w']],ra:[['fishes',54,'w'],['waits',30,'w'],['melts',1,'w']],
+ m:[['.',48,0],['and',33,'ra'],['slowly',9,'w']],w:[['.',74,0],['again',15,'w2'],['today',7,'w2']],w2:[['.',97,0]]};
+let words=[],key='start';
+const draw=()=>{const l=$('line');l.textContent='The bot walks to the';words.forEach((w,i)=>{if(w!=='.')l.append(' ');const s=document.createElement('span');s.textContent=w;if(i===words.length-1)s.className='new';l.append(s)});
+ const o=key?WORDS[key]:[];if(key)l.append(' ',document.createElement('i'));$('auto').disabled=!key;$('auto').style.opacity=key?1:.5;
+ $('opts').innerHTML=o.map(([w,p])=>`<button type="button"><span>${w==='.'?'(full stop)':w}</span><span class="bar"><b style="width:${p}%"></b></span><span class="n">${p}%</span></button>`).join('')||'<p><b>Finished.</b> The model stops when the likeliest next piece is “stop”. Start again and choose the unlikely words to see how it goes wrong.</p>';
+ [...$('opts').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>add(o[i]))};
+const add=([w,,k])=>{words.push(w);key=k;draw()};
+$('auto').onclick=()=>{const o=WORDS[key];let r=Math.random()*o.reduce((a,x)=>a+x[1],0);add(o.find(x=>(r-=x[1])<0)||o[0])};
+$('reset').onclick=()=>{words=[];key='start';draw()};draw();
+
+// Memory
+let gb=12,model;
+const MODELS=[['Qwen3.5 4B',2.7],['Qwen3.5 9B',5.7],['Gemma 4 12B',7.1],['Qwen3.8 27B',16.6]].map(([label,size])=>({label,size}));
+const fit=()=>{if(!model)return;const s=model.size,span=Math.max(24,s),left=gb-s,pc=x=>x/gb*100+'%';
+ $('card').style.width=gb/span*100+'%';$('fill').style.width=pc(Math.min(s,gb));$('fill').textContent=gb/span>.3?`${s} GB`:'';$('over').style.width=pc(Math.max(0,-left));
+ const [a,b]=left<0?['Too big for this card.',`About ${(-left).toFixed(1)} GB spills into your PC’s ordinary memory. It may still run, but much more slowly.`]:left<3?['A tight squeeze.',`Only ${left.toFixed(1)} GB is left for its working memory. Try the next model down.`]:['Good starting point.',`${left.toFixed(1)} GB is left for its working memory and your screen.`+(left>9?' You could try a bigger model.':'')];
+ $('fit').innerHTML=`<b>${a}</b>${b}`};
+pick($('cards'),[8,12,16,24].map(n=>({label:n+' GB',n})),1,x=>{gb=x.n;fit()});
+pick($('models'),MODELS,1,x=>{model=x;fit()});
+
+// Notepad
+const NOTES=[['The bot’s instructions',4.4,'#3f6b2c'],['The toolkit’s manual',15.2,'#3f7f96'],['Your chat and results so far',24,'#8c1d14']];
+pick($('sizes'),[['4k',4],['32k',32],['64k',64]].map(([label,n])=>({label,n})),0,({n})=>{let left=n;
+ const got=NOTES.map(([,s])=>{const g=Math.min(s,Math.max(0,left));left-=g;return g});
+ if(!$('pad').children.length)$('pad').innerHTML=NOTES.map(x=>`<span style="background:${x[2]}"></span>`).join('');
+ [...$('pad').children].forEach((e,i)=>e.style.width=got[i]/n*100+'%');
+ $('key').innerHTML=NOTES.map(([t,s,c],i)=>`<li><i style="background:${c}"></i><span class="${got[i]?'':'lost'}">${t}</span><span>${got[i]===s?'fits':got[i]?'partly fits':'no room'} (${s}k)</span></li>`).join('');
+ $('padsay').textContent=n===4?'Even the instructions don’t fit. The bot forgets the rules before it starts.':n===32?'Enough to work, but a long chat starts losing pieces.':'Everything fits, with room to keep going. A bigger notepad also uses more graphics memory.'});
+
+// Where the game runs
+pick($('where'),[
+ {label:'Host your own',say:'Everything is on your PC. It’s private, and it runs only while your PC is on.'},
+ {label:'Join a friend’s',there:'A friend’s PC',say:'Your friend hosts the world and gives you an address. It works while their PC is on.'},
+ {label:'Public demo',there:'The public demo server',say:'The quickest way to try it. Other people play there, and accounts may be wiped.'}],0,o=>{
+ const s='<div class="chip server"><b>Game server</b>Holds the world, the trees and the other players</div>';
+ $('here').innerHTML=o.there?'':s;$('there').innerHTML=o.there?s:'<p class="sleep">Nothing needed here. Friends can join you later if you share your server.</p>';
+ $('thereName').textContent=o.there||'The internet';$('wire').classList.toggle('off',!o.there);$('wheresay').textContent=o.say});
+}</script>
+</body></html>
