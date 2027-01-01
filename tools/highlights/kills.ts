@@ -32,7 +32,7 @@ export function demons(log: string): Pick<Kills, 'kills' | 'loot'> {
 
 /** Barrows chests opened with bots/sam/barrows.ts, and what was in them. It logs whole stacks, so the blood runes carried for Fire Wave aren't loot. */
 export function chests(log: string): Pick<Kills, 'kills' | 'loot'> {
-    const loot: Record<string, number> = {}, found = [...log.matchAll(/^\d+s CHEST: (?!nothing)(.+?) \| hp /gm)];
+    const loot: Record<string, number> = {}, found = [...new Map([...log.matchAll(/^\d+s CHEST: (?!nothing)(.+?) \| hp .*/gm)].map(m => [m[0].trim(), m])).values()];   // barrows.sh copies each chest into a second log
     for (const [, items] of found) for (const [, item, n] of items!.matchAll(/(?:^|, )(.+?) x(\d+)(?=, |$)/g)) if (item !== 'Blood rune') loot[item!] = (loot[item!] ?? 0) + Number(n);
     return { kills: found.length, loot };
 }

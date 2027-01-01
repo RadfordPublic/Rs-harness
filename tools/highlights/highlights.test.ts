@@ -36,6 +36,7 @@ test('abyssal demons: finished trips only, not Slayer tasks', () => {
 test('barrows: only chests with something in them, without the blood runes it brought', () => {
     const log = ['588s through l into room 1,1 | hp 99 prayer 12 sharks 9', '600s CHEST: Coins x1856, Blood rune x100, Ahrims hood x1 | hp 99 prayer 23 sharks 9', '=== run 2 of 10 ===', '580s CHEST: Coins x44 | hp 80 prayer 5 sharks 2', '90s CHEST: nothing, The chest is empty. | hp 9 prayer 0 sharks 0'].join('\r\n');
     expect(chests(log)).toEqual({ kills: 2, loot: { Coins: 1900, 'Ahrims hood': 1 } });
+    expect(chests(`${log}\r\n${log.replaceAll('\r', '')}`).kills).toBe(2);
 });
 test('the queen: deaths added up, drill coins and own arrows left out', () => {
     expect(teamKills({ kills: 11, deaths: { a: 1, b: 2 }, loot: { Coins: 240, 'Rune arrow': 413, 'Adamant arrow': 15, 'Rune chainbody': 2 } })).toEqual({ kills: 11, deaths: 3, loot: { 'Rune chainbody': 2 } });
