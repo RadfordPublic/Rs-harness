@@ -9,9 +9,9 @@ import { questing } from '../shared/quest';
 // Whip for Ahrim and Karil, Fire Wave for the four in heavy armour, always the one protection prayer that stops them. The kills are kept on the server, so a run can be stopped and taken up again.
 //   . bots/shared/busy.sh; bun --env-file=bots/sam/bot.env bots/sam/barrows.ts
 //   RUNS=10   that many runs in a row      BROTHERS=karil,ahrim   only these, without the chest
-const WHIP = 4151, STAFF = 1387, SPADE = 952, SHARK = 385, LAW = 563, AIR = 556, FIRE = 554, BLOOD = 565, SUPER_ATTACK = 149, PRAYER = [143, 141, 139];
-const RUNE_HELM = 1163, MELEE = [WHIP, 1725, 3140, 4087, 1187];   // whip, amulet of strength, dragon chainbody, legs and shield
-const HOLY = [STAFF, 1718, 544, 542, 3839];   // staff of fire (which also pays the fire runes), holy symbol, monk's robes, god book: prayers last 1.8 times as long
+const WHIP = 4151, STAFF = 1387, SPADE = 952, SHARK = 385, LAW = 563, AIR = 556, FIRE = 554, BLOOD = 565, SUPER_ATTACK = [149, 147, 145], PRAYER = [143, 141, 139];
+const RUNE_HELM = 1163, AMULET = 1725, CHAIN = 3140, LEGS = [4087, 1079], SHIELD = [1187, 1201];   // amulet of strength, dragon chainbody, then dragon before rune
+const PRAYER_SET = [1718, 544, 542, 3839];   // holy symbol, monk's robes, god book: prayers last 1.8 times as long. He goes with the pieces he has
 /** What the chest counts of everything killed, and what the six brothers bring of it. More kills than that only cost prayer. */
 export const ENOUGH = 1000 - 2 * 98 - 4 * 115;
 type Brother = { npc: number; hill: Pt; tomb: number; stairs: number; pray: PrayerName; whip: boolean };
@@ -72,8 +72,10 @@ const main = () => runScript(async ({ bot, sdk }) => {
     const npc = (index: number) => sdk.getNearbyNpcs().find(n => n.index === index && n.hp !== 0);
     const finds = (id: number) => sdk.getNearbyNpcs().find(n => n.id === id && n.hp !== 0);
 
+    /** Eats, and keeps these prayers up. None for the small things in the tunnels: they hardly hurt, and prayer is what runs out first. */
     async function care(prayers: PrayerName[]) {
         await q.eat(60);
+        if (!prayers.length) { for (const p of sdk.getActivePrayers()) await bot.deactivatePrayer(p); return; }
         const pot = PRAYER.map(slot).find(Boolean);
         if (points() < 25 && pot) { const had = points(); await sdk.sendUseItem(pot.slot, 1); await sdk.waitForCondition(() => points() > had, 2_000).catch(() => {}); }
         if (points() < 5) throw new Error('out of prayer');
@@ -81,7 +83,14 @@ const main = () => runScript(async ({ bot, sdk }) => {
     }
     const wield = async (id: number) => { if (held(id)) await bot.equipItem(slot(id)!); if (!sdk.getEquipment().some(e => e.id === id)) throw new Error(`could not put on ${id}`); };
     const wear = async (ids: number[]) => { for (const id of ids) await wield(id); };
-    let extra = 0;
+    let extra = 0, MELEE: number[] = [], HOLY: number[] = [];
+    /** What this bot owns, with everything in the bank. The staff of fire also pays the fire runes. */
+    async function wardrobe() {
+        const r = await bot.openBank(); if (!r.success) throw new Error(`the bank won't open: ${r.message}`);
+        const has = (id: number) => sdk.getBankItems().some(i => i.id === id), best = (ids: number[]) => ids.find(has) ?? ids[0]!;
+        MELEE = [WHIP, AMULET, CHAIN, best(LEGS), best(SHIELD)]; HOLY = [STAFF, ...PRAYER_SET.filter(has)];
+        await bot.closeBank();
+    }
     /** Fights this one until it is gone. False if he left alive. */
     async function kill(index: number, name: string, b?: Brother): Promise<boolean> {
         const t0 = Date.now(), whip = b?.whip ?? true, busy = () => q.h.messages().filter(m => /already under attack/i.test(m)).length, busyBefore = busy(), lost = () => q.h.messages().filter(m => /finish this later/i.test(m)).length, before = lost();
@@ -89,11 +98,11 @@ const main = () => runScript(async ({ bot, sdk }) => {
         while (npc(index)) {
             if (!b && (busy() > busyBefore || Date.now() - t0 > 20_000)) return false;   // something else has hold of him: that one first
             if (Date.now() - t0 > 4 * 60_000) throw new Error(`${name} is still alive after four minutes`);
-            await care(b ? whip ? [b.pray, 'incredible_reflexes', 'ultimate_strength'] : [b.pray] : ['protect_from_melee']);
+            await care(b ? whip ? [b.pray, 'incredible_reflexes', 'ultimate_strength'] : [b.pray] : []);
             const n = npc(index); if (!n) break;
             if (whip) {
                 if (me().combat?.targetIndex !== index) await bot.attack(n);
-                await sdk.waitForCondition(() => !npc(index) || me().hp < 60 || points() < 25 || me().combat?.targetIndex !== index, 3_000).catch(() => {});
+                await sdk.waitForCondition(() => !npc(index) || me().hp < 60 || b && points() < 25 || me().combat?.targetIndex !== index, 3_000).catch(() => {});
             } else if ((await bot.castSpell(n, Spells.FIRE_WAVE)).success) casts++;
             else if (count(BLOOD) < 1 || count(AIR) < 5) throw new Error('out of runes');
         }
@@ -107,7 +116,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
         const b = BROTHERS[name]!;
         await q.go(b.hill, `${name}'s hill`, 1);
         await wear(b.whip ? MELEE : HOLY);
-        if (b.whip && held(SUPER_ATTACK) && sdk.getSkill('Attack')!.level < 105) await sdk.sendUseItem(slot(SUPER_ATTACK)!.slot, 1);
+        const boost = SUPER_ATTACK.map(slot).find(Boolean); if (b.whip && boost && sdk.getSkill('Attack')!.level < 105) await sdk.sendUseItem(boost.slot, 1);
         for (let i = 0; i < 4 && !below(); i++) { await sdk.sendUseItem(slot(SPADE)!.slot, 1); await sdk.waitForCondition(below, 4_000).catch(() => {}); }
         if (!below()) throw new Error(`digging on ${name}'s hill does nothing: ${q.last()}`);
         await sdk.waitForTicks(1); say(`in ${name}'s crypt`);
@@ -149,7 +158,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
     /** Through one door, by its place on the map. False if it is locked. */
     async function pass(halves: [Pt, Pt], gone: () => boolean): Promise<boolean> {
         for (let i = 0; i < 6 && !gone(); i++) {
-            await care(['protect_from_melee']);
+            await care([]);
             const near = (await sdk.scanNearbyLocs(20)).filter(l => halves.some(p => p.x === l.x && p.z === l.z) && /door/i.test(l.name));
             const door = near.find(l => l.optionsWithIndex.some(o => /open/i.test(o.text)));
             if (!door) { if (near.length) return false; await q.go(halves[0], 'the far door', 1); continue; }   // the outer passages are longer than he can see
@@ -189,8 +198,9 @@ const main = () => runScript(async ({ bot, sdk }) => {
     for (let run = 1; run <= runs; run++) {
         extra = 0; if (runs > 1) console.log(`=== run ${run} of ${runs} ===`);
         await bot.closeInterface(); if (below()) throw new Error(`already in the crypts at ${q.h.pos()}`);
-        await q.go(BANK, 'the bank', 3); await q.strip(); await bot.closeBank(); await q.dress([RUNE_HELM, ...MELEE]);
-        await q.pack(BANK, [[SPADE, 1], [LAW, 3], [AIR, 30], [FIRE, 5], ...HOLY.map((id): [number, number] => [id, 1]), [139, 6], [SHARK, 6]], [[AIR, 300], [BLOOD, 60], [SUPER_ATTACK, 1]]);
+        await q.go(BANK, 'the bank', 3); await q.strip(); await wardrobe(); await q.dress([RUNE_HELM, ...MELEE]);
+        await q.pack(BANK, [[SPADE, 1], [LAW, 3], [AIR, 30], [FIRE, 5], ...HOLY.map((id): [number, number] => [id, 1]), [139, HOLY.length > 4 ? 6 : 8], [SHARK, 6]], [[AIR, 300], [BLOOD, 60], [SUPER_ATTACK[0]!, 1]]);
+        if (!SUPER_ATTACK.some(held) && (await bot.openBank()).success) { const it = sdk.getBankItems().find(i => i.id === SUPER_ATTACK[2]); if (it) await bot.withdrawItem(it, 1); await bot.closeBank(); }
         let hidden: string | undefined; const tally: string[] = [];
         try {
             const full = () => points() >= sdk.getSkill('Prayer')!.baseLevel;
@@ -207,7 +217,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
                 tally.push(`${name}: ${r}`); if (r === 'tunnel') hidden = name;
                 await out(name);
             }
-            if (!only) { if (!hidden) throw new Error('no sarcophagus hides the tunnel'); if (await crypt(hidden, true) !== 'tunnel') throw new Error('not in the tunnels'); say('in the tunnels'); await wear(MELEE); await toChest(); }
+            if (!only) { if (!hidden) throw new Error('no sarcophagus hides the tunnel'); const r = await crypt(hidden, true); if (r !== 'tunnel') throw new Error(`not in the tunnels, ${hidden}: ${r}, at ${q.h.pos()}: ${q.last()}`); say('in the tunnels'); await wear(MELEE); await toChest(); }
         } finally {
             console.log(`BROTHERS ${tally.join(', ') || 'none'}`);
             if (!q.dead() && me().worldX > 3400) await q.tele('varrock');   // he never stays out there
