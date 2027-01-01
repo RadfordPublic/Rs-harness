@@ -18,6 +18,10 @@ export const versions = (id: number): number[] => { const e = Object.entries(WOR
 export const broken = (id: number): number | undefined => { const used = WORN[versions(id)[0]!]; return used && used + 4; };
 const HELM = [...versions(4753), 1163], AMULET = 1725, BODY = [...versions(4757), 3140, 1113], LEGS = [...versions(4759), 4087, 1079], SHIELD = [1187, 1201];   // Verac's, then dragon, then rune; amulet of strength
 const PRAYER_SET = [1718, 544, 542, 3839];   // holy symbol, monk's robes, god book: prayers last 1.8 times as long. He goes with the pieces he has
+/** Drinks below this many points: more than one drain takes while a brother lives. */
+export const DRINK = 15;
+/** What to take for this many potions: the 2-dose ones first, but two full ones at least, and a 1-dose one on top. */
+export const potions = (n: number, twos: number, ones: number): [number, number][] => { const two = Math.min(twos, n - 2); return ([[139, n - two], [141, two], [143, Math.min(ones, 1)]] as [number, number][]).filter(([, k]) => k > 0); };
 /** What the chest counts of everything killed, and what the six brothers bring of it. More kills than that only cost prayer. */
 export const ENOUGH = 1000 - 2 * 98 - 4 * 115;
 type Brother = { npc: number; hill: Pt; tomb: number; stairs: number; pray: PrayerName; whip: boolean };
@@ -80,16 +84,16 @@ const main = () => runScript(async ({ bot, sdk }) => {
     const others = new Set<number>(), finds = (id: number) => sdk.getNearbyNpcs().find(n => n.id === id && n.hp !== 0 && !others.has(n.index));
     const now = () => Math.max(0, ...sdk.getState()!.gameMessages.map(m => m.observationId ?? 0)), heard = (re: RegExp, since: number) => sdk.getState()!.gameMessages.some(m => (m.observationId ?? 0) > since && re.test(m.text));
 
-    /** Eats, and keeps these prayers up. None for the small things in the tunnels: they hardly hurt, and prayer is what runs out first. */
+    /** Keeps these prayers up, then eats. Drinks only for a prayer he needs now: the crypts drain whatever points he holds, in use or not. */
     async function care(prayers: PrayerName[]) {
-        for (const p of prayers) if (points() > 0 && !sdk.isPrayerActive(p)) await bot.activatePrayer(p);   // before he eats: every hit it does not stop is up to 20
-        await q.eat(lurking ? 75 : 60);
+        const pot = () => PRAYER.map(slot).find(Boolean);
         if (!prayers.length) for (const p of sdk.getActivePrayers()) await bot.deactivatePrayer(p);
-        const pot = PRAYER.map(slot).find(Boolean);
-        if (points() < 25 && pot && (prayers.length || lurking)) { const had = points(); await sdk.sendUseItem(pot.slot, 1); await sdk.waitForCondition(() => points() > had, 2_000).catch(() => {}); }
-        if (!prayers.length) return;
-        if (points() < 5) throw new Error('out of prayer');
-        for (const p of prayers) if (!sdk.isPrayerActive(p)) await bot.activatePrayer(p);
+        else {   // before he eats: every hit it does not stop is up to 20
+            const it = pot(); if (points() < DRINK && it) { const had = points(); await sdk.sendUseItem(it.slot, 1); await sdk.waitForCondition(() => points() > had, 2_000).catch(() => {}); }
+            for (const p of prayers) if (points() > 0 && !sdk.isPrayerActive(p)) await bot.activatePrayer(p);
+        }
+        await q.eat(lurking ? 75 : 60);
+        if (prayers.length && points() < 5 && !pot()) throw new Error('out of prayer');
     }
     async function wield(id: number) {
         const all = versions(id), b = broken(id), on = (ids: number[]) => sdk.getEquipment().some(e => ids.includes(e.id));
@@ -102,7 +106,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
         throw new Error(`could not put on ${id}: ${q.last()}`);
     }
     const wear = async (ids: number[]) => { for (const id of ids) await wield(id); };
-    /** The brother still loose in the tunnels: until he is dead there are always points for his prayer, and more health. */
+    /** The brother still loose in the tunnels: until he is dead he eats sooner. */
     let lurking: Brother | undefined;
     let extra = 0, MELEE: number[] = [], HOLY: number[] = [], main = WHIP, helm = 1163, owned = new Map<number, number>();
     /** Karil's magic level is 1, so without a whip Fire Wave is the way to him. */
@@ -118,17 +122,18 @@ const main = () => runScript(async ({ bot, sdk }) => {
     /** Fights this one until it is gone. False if he left alive. */
     async function kill(index: number, name: string, b?: Brother): Promise<boolean> {
         const t0 = Date.now(), whip = !b || byHand(b), since = now();
-        let casts = 0;
+        let casts = 0, hit = { at: t0, seen: since };   // when he last got at him
         while (npc(index)) {
+            if (b && tunnels() && Date.now() - hit.at > 10_000 && heard(/can't reach/i, hit.seen)) { say(`${name} is behind a door`); return false; }   // on to the next door: he comes along
             if (heard(/someone else is fighting/i, since)) { others.add(index); return false; }
             if (!b && (heard(/already under attack/i, since) || Date.now() - t0 > 20_000)) return false;   // something else has hold of him: that one first
             if (Date.now() - t0 > 4 * 60_000) throw new Error(`${name} is still alive after four minutes`);
-            await care(b ? whip && main === WHIP ? [b.pray, 'incredible_reflexes', 'ultimate_strength'] : [b.pray] : []);
+            await care(!b ? [] : b === BROTHERS.karil && whip && main === WHIP ? [b.pray, 'incredible_reflexes', 'ultimate_strength'] : [b.pray]);   // Karil comes first, on the altar's points, and takes twice as long without the other two
             const n = npc(index); if (!n) break;
             if (whip) {
-                if (me().combat?.targetIndex !== index) await bot.attack(n);
-                await sdk.waitForCondition(() => !npc(index) || me().hp < 60 || b && points() < 25 || me().combat?.targetIndex !== index, 3_000).catch(() => {});
-            } else if ((await bot.castSpell(n, Spells.FIRE_WAVE)).success) casts++;
+                if (me().combat?.targetIndex !== index) await bot.attack(n); else hit = { at: Date.now(), seen: now() };
+                await sdk.waitForCondition(() => !npc(index) || me().hp < 60 || b && points() < DRINK || me().combat?.targetIndex !== index, 3_000).catch(() => {});
+            } else if ((await bot.castSpell(n, Spells.FIRE_WAVE)).success) { casts++; hit = { at: Date.now(), seen: now() }; }
             else if (count(BLOOD) < 1 || count(AIR) < 5) throw new Error('out of runes');
         }
         await sdk.waitForTicks(2);
@@ -147,7 +152,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
         if (!below()) throw new Error(`digging on ${name}'s hill does nothing: ${q.last()}`);
         await sdk.waitForTicks(1); say(`in ${name}'s crypt`);
         others.clear(); for (const n of sdk.getNearbyNpcs()) if (n.id === b.npc) others.add(n.index);   // here before he searched
-        await care([b.pray]);
+        await q.eat(60);
         for (let i = 0; i < 8; i++) {
             const t = (await sdk.scanNearbyLocs(20)).find(l => l.id === b.tomb);
             if (!t) { await sdk.waitForTicks(2); continue; }
@@ -174,8 +179,8 @@ const main = () => runScript(async ({ bot, sdk }) => {
     async function visitors(all = false) {
         for (const left = new Set<number>(); ;) {
             await sdk.waitForTicks(2);
-            const bro = Object.entries(BROTHERS).find(([, b]) => finds(b.npc));
-            if (bro) { await care([bro[1].pray]); await wield(byHand(bro[1]) ? main : STAFF); const n = finds(bro[1].npc); if (n && await kill(n.index, bro[0], bro[1]) && lurking === bro[1]) lurking = undefined; continue; }
+            const bro = Object.entries(BROTHERS).find(([, b]) => { const n = finds(b.npc); return n && !left.has(n.index); });
+            if (bro) { await care([bro[1].pray]); await wield(byHand(bro[1]) ? main : STAFF); const n = finds(bro[1].npc); if (n) { if (!await kill(n.index, bro[0], bro[1])) left.add(n.index); else if (lurking === bro[1]) lurking = undefined; } continue; }
             if (extra >= ENOUGH && !all) return;
             const n = sdk.getNearbyNpcs().filter(n => !left.has(n.index) && n.id >= 2031 && n.id <= 2037 && n.hp !== 0 && n.distance <= 2 && n.reachable !== false).sort((a, b) => a.distance - b.distance)[0];
             if (!n) return;
@@ -236,8 +241,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
         extra = 0; lurking = undefined; if (runs > 1) console.log(`=== run ${run} of ${runs} ===`);
         await bot.closeInterface(); if (below()) throw new Error(`already in the crypts at ${q.h.pos()}`);
         await q.go(BANK, 'the bank', 3); await q.strip(); await wardrobe(); await q.dress(main === WHIP ? [helm, ...MELEE] : MELEE);
-        const opened = owned.has(141) && owned.has(143);   // a 2-dose and a 1-dose potion do for a full one
-        await q.pack(BANK, [[SPADE, 1], [LAW, 3], [AIR, 30], [FIRE, 5], ...HOLY.map((id): [number, number] => [id, 1]), [139, (HOLY.length > 4 ? 6 : 8) - (opened ? 1 : 0)], [SHARK, 6]], [...(opened ? [[141, 1], [143, 1]] as [number, number][] : []), [AIR, main === WHIP ? 300 : 420], [BLOOD, main === WHIP ? 60 : 85], ...(main === WHIP ? [[SUPER_ATTACK[0]!, 1]] : [[ARROWS.find(a => (owned.get(a) ?? 0) >= 150) ?? 886, 250]]) as [number, number][]]);
+        await q.pack(BANK, [[SPADE, 1], [LAW, 3], [AIR, 30], [FIRE, 5], ...HOLY.map((id): [number, number] => [id, 1]), ...potions(HOLY.length > 4 ? 6 : 8, owned.get(141) ?? 0, owned.get(143) ?? 0), [SHARK, 6]], [[AIR, main === WHIP ? 300 : 420], [BLOOD, main === WHIP ? 60 : 85], ...(main === WHIP ? [[SUPER_ATTACK[0]!, 1]] : [[ARROWS.find(a => (owned.get(a) ?? 0) >= 150) ?? 886, 250]]) as [number, number][]]);
         for (const a of ARROWS) if (held(a)) await wield(a);
         if (main === WHIP && !SUPER_ATTACK.some(held) && (await bot.openBank()).success) { const it = sdk.getBankItems().find(i => i.id === SUPER_ATTACK[2]); if (it) await bot.withdrawItem(it, 1); await bot.closeBank(); }
         let hidden: string | undefined; const tally: string[] = [];
