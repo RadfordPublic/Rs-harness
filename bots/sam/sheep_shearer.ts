@@ -17,10 +17,9 @@ await runScript(async ({ bot, sdk }) => {
     const has = (re: RegExp) => count(re) > 0;
     const freeSlots = () => 28 - sdk.getInventory().length;
     const messages = () => sdk.getState()!.gameMessages.map(m => m.text);
-    // Chat history keeps earlier quests' "Quest complete!", so only count ones after the script starts.
-    const completes = () => messages().filter(t => /completed the|quest complete/i.test(t)).length;
-    const completesAtStart = completes();
-    const done = () => completes() > completesAtStart;
+    // The chat history keeps earlier quests' "Quest complete!" and later drops it, so only messages newer than the start count.
+    const newest = Math.max(0, ...sdk.getState()!.gameMessages.map(m => m.observationId ?? 0));
+    const done = () => sdk.getState()!.gameMessages.some(m => (m.observationId ?? 0) > newest && /completed the|quest complete/i.test(m.text));
 
     async function walk(t: { x: number; z: number }, label: string) {
         const r = await bot.walkTo(t.x, t.z, 3);

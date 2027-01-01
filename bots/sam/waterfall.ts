@@ -7,7 +7,7 @@ import { questing } from '../shared/quest';
 const JOURNAL = 7350;
 const ITEM = { book: 292, golrieKey: 293, pebble: 294, amulet: 295, urn: 296, key: 298, shark: 385, fire: 554, water: 555, air: 556, earth: 557, law: 563, rope: 954, coins: 995 };
 const NPC = { almera: 304, golrie: 306 };
-const LOC = { stairsUp: 1738, stairsDown: 1740, cellarDown: 1754, cellarUp: 1757, raft: 1987, books: 1989, golrieCrate: 1990, golrieGate: 1991, grave: 1992, coffin: 1993, chestShut: 1994, chestOpen: 1995, rock: 1996, crate: 1999, door: 2002, pillar: 2004, queen: 2006, ledge: 2010, chalice: 2014, tree: 2020 };
+const LOC = { stairsUp: 1738, stairsDown: 1740, cellarDown: 5250, cellarUp: 1757, raft: 1987, books: 1989, golrieCrate: 1990, golrieGate: 1991, grave: 1992, coffin: 1993, chestShut: 1994, chestOpen: 1995, rock: 1996, crate: 1999, door: 2002, pillar: 2004, queen: 2006, ledge: 2010, chalice: 2014, tree: 2020 };
 const AT = {
     aubury: { x: 3253, z: 3401 }, ardougne: { x: 2655, z: 3283 }, aemad: { x: 2613, z: 3293 }, seers: { x: 2725, z: 3491 }, almera: { x: 2522, z: 3497 }, raft: { x: 2510, z: 3494 },
     hadley: { x: 2518, z: 3428 }, books: { x: 2520, z: 3428 }, cellar: { x: 2533, z: 3156 }, golrieCrate: { x: 2548, z: 9566 }, golrieGate: { x: 2515, z: 9575 },

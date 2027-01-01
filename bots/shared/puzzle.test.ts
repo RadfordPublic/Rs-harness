@@ -10,7 +10,7 @@ import { ServerProt } from '../../server/webclient/src/io/ServerProt';
 import { captureBaseInterfaces } from '../../server/webclient/src/lite/interfaces';
 import { LiteClient } from '../../server/webclient/src/lite/LiteClient';
 import { dispatch } from '../../server/webclient/src/lite/protocol/incoming';
-import { beside, solve } from './puzzle';
+import { beside, play, solve } from './puzzle';
 
 // bun test ./bots/shared/puzzle.test.ts   (from rs-sdk/). Needs no server: it reads the packed game files.
 const ROOT = `${import.meta.dir}/../../server`, SOLVED = (first: number) => [...Array.from({ length: 24 }, (_, i) => first + i * (first === 3904 ? 2 : 1)), -1];
@@ -106,4 +106,22 @@ test.skipIf(!existsSync(`${FILES}/interface`))('the patched client slides tiles 
     expect(puzzle()).toBeNull();
     c.mainModalId = PUZZLE;
     expect(puzzle()).toEqual(tiles);
+});
+
+test('a window that shuts after every move still gets solved, one that never moves does not', async () => {
+    const blankAt = (b: number[]) => b.indexOf(-1), slide = (b: number[], slot: number) => { b[blankAt(b)] = b[slot]!; b[slot] = -1; };
+    const run = (movesPerOpen: number) => {
+        const board = Array.from({ length: 25 }, (_, i) => i === 24 ? -1 : 2749 + i * 1);   // a real picture's pieces
+        for (let i = 0; i < 300; i++) { const next = beside(blankAt(board)); slide(board, next[(i * 7 + i % 3) % next.length]!); }
+        let shut = true, left = 0;
+        const sdk = {
+            getState: () => ({ puzzle: shut ? null : board }),
+            sendUseItem: async (slot: number) => { if (left-- > 0) slide(board, slot); else shut = true; },
+            waitForCondition: async (ok: () => boolean) => { if (!ok()) throw new Error('timeout'); },
+        };
+        expect(solve(board).length).toBeGreaterThan(12);   // more moves than goes
+        return play(sdk as never, 0, async () => { shut = false; left = movesPerOpen; });
+    };
+    await run(1);
+    await expect(run(0)).rejects.toThrow('would not solve');
 });

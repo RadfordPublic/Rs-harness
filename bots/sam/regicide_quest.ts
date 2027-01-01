@@ -29,6 +29,15 @@ export const UNDERGROWTH = [
 const land = (s: Spot) => !s.l && s.x >= 2160 && s.x < 2368 && s.z >= 3100 && s.z < 3264;
 const open = (s: Spot) => safe(s) || temple(s) || (land(s) && !inPit(s) && !TRAPS.includes(`${s.x},${s.z}`));
 export const before = router(BASE, open), after = router([...BASE, ...UNDERGROWTH], open);
+/** Once the quest is done the Arandar gate lets him in, on foot from Ardougne and round Underground Pass. For the clues: the gate, a log, four squeezes, and the spring traps by two dig spots. */
+export const ARANDAR = p(2385, 3335);
+export const ELVES: Crossing[] = [
+    { id: 3945, x: 2384, z: 3334, a: ARANDAR, b: p(2385, 3333), oneWay: true }, { id: 3933, x: 2290, z: 3238, a: p(2290, 3239), b: p(2290, 3232), oneWay: true }, { id: LOC.tripwire, x: 2294, z: 3243, a: p(2294, 3245), b: p(2294, 3242) },
+    over(LOC.over2, 2302, 3223, 'z'), over(LOC.over3, 2302, 3220, 'z'), over(LOC.over2, 2302, 3217, 'z'), over(LOC.over1, 2302, 3214, 'z'),
+    { id: 3922, x: 2181, z: 3209, a: p(2181, 3212), b: p(2181, 3208) }, { id: 3922, x: 2200, z: 3169, a: p(2199, 3169), b: p(2202, 3169) },
+];
+const SPRUNG = ['2294,3243', '2294,3244', '2295,3243', '2295,3214', '2295,3215', '2181,3210', '2181,3211'];
+export const elves = router([...BASE, ...UNDERGROWTH, ...ELVES], s => !s.l && s.x >= 2160 && s.x < 2396 && s.z >= 3100 && s.z < 3337 && !inPit(s) && ![...TRAPS, ...SPRUNG].includes(`${s.x},${s.z}`));
 
 export type Step = 'scouts' | 'iorwerth' | 'tracker' | 'prints' | 'signs' | 'guard' | 'camp' | 'book' | 'bomb' | 'report' | 'arianwyn' | 'king';
 export function readJournal(text: string): Step | 'done' {
