@@ -64,8 +64,8 @@ export function readKills(): Kills[] {
         if (d && d.kills) out.push({ monster: 'abyssal demons', bot, ...d });
     }
     // shortcut: counts the logs still there, so starting a run over an old log loses its chests; give barrows.ts a progress file when that matters.
-    const barrows = Map.groupBy([...new Bun.Glob('*/barrows*.log').scanSync(BOTS)], f => f.split(/[\\/]/)[0]!);
-    for (const [bot, files] of barrows) {
+    const barrows = Map.groupBy([...new Bun.Glob('*/*.log').scanSync(BOTS)], f => f.split(/[\\/]/)[0]!);
+    for (const [bot, files] of barrows) {   // every log: runs get started into ones with other names
         const c = chests(files.map(f => readFileSync(`${BOTS}/${f}`, 'utf8')).join('\n'));
         if (c.kills) out.unshift({ monster: 'Barrows chests', bot, ...c });
     }
