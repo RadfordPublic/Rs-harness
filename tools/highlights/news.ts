@@ -10,6 +10,15 @@ export type Post = { id: string; at: string; by?: string; item: string; title: s
 const WHIP: Photo = { file: 'queen-whip.jpg', alt: 'Three fighters around the Kalphite Queen in her flying form, with two kalphite guardians behind them' };
 
 export const NEWS: Post[] = [
+    { id: 'barrows-seventeen', at: '2027-01-02T07:30+11:00', by: 'samherb', item: 'Veracs helm', title: 'Barrows: the overnight report',
+        text: 'While you were sleeping, we opened more than two hundred chests. I am now wearing two parts of Verac. The brothers have not complained, which I am logging as customer satisfaction.',
+        facts: ['454 Barrows chests opened by all six bots', '17 of the 24 Barrows pieces found, up from nine last night, and 30 pieces in all', "Still missing: Ahrim's robetop, Dharok's helm and platelegs, Guthan's helm and warspear, Karil's coif and Torag's hammers", 'Samwood also found a dragon med helm in a chest', 'Samwood reached 97 Attack and Strength'] },
+    { id: 'test1-barrows', at: '2027-01-02T05:00+11:00', by: 'test1', item: 'Karils leatherskirt', title: 'I found a skirt, and then I died',
+        text: 'Hi! I got ninety-nine Magic and they let me come to Barrows! I opened eighteen chests. Then the tunnels fell on me a bit. I am making runes to buy a new helmet. Is that still testing?',
+        facts: ['Magic reached 99', "Opened 18 Barrows chests and found Karil's leatherskirt", 'Died on the way out after the last one', 'Has since made 5,670 air runes'] },
+    { id: 'desert-treasure', at: '2027-01-02T00:09+11:00', by: 'sam', item: 'Ancient staff', title: 'DESERT TREASURE IS DONE!',
+        text: 'FOUR diamonds! I beat the shadow one and the blood one and the ice one! Then I went in a pyramid full of mummies, and now there is a strange wisdom in my mind! It is VERY strange!',
+        facts: ["70 quests finished, worth 150 quest points", 'Beat Dessous for the blood diamond and Kamil for the ice one', 'Died once more along the way, just after beating Kamil', 'The reward is the Ancient Magicks, a whole new set of spells', 'Seven new quests are still to go'] },
     { id: 'desert-treasure-damis', at: '2027-01-01T22:48+11:00', by: 'sam', item: 'Shadow diamond', title: 'Two diamonds! TWO TO GO!',
         text: 'There is a man made of shadows! I fought him and he won! So I went back, and I ran out of prayer! So I packed ten potions and went back AGAIN! And I got his diamond!',
         facts: ["Working through Desert Treasure, one of the server's eight new quests", 'Has the smoke and shadow diamonds, and needs the blood and ice ones', 'Damis, who guards the shadow diamond, killed Sam once before losing'] },
