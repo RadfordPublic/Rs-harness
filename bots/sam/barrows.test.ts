@@ -1,7 +1,7 @@
 import { findLongPath } from '../../sdk/pathfinding';
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'fs';
-import { answer, BROTHERS, doorAt, ENOUGH, nextDoor, PASSAGES, roomAt, versions } from './barrows';
+import { answer, broken, BROTHERS, doorAt, ENOUGH, nextDoor, PASSAGES, roomAt, versions } from './barrows';
 
 const root = `${import.meta.dir}/../../server/content`;
 const pack = (kind: string) => new Map([...readFileSync(`${root}/pack/${kind}.pack`, 'utf8').matchAll(/^(\d+)=(\S+)/gm)].map(m => [Number(m[1]), m[2]!]));
@@ -55,4 +55,6 @@ test('worn Barrows armour is still the same piece, until it is broken', () => {
     expect(versions(4990)).toEqual([4757, 4988, 4989, 4990, 4991]);
     expect(versions(4992)).toEqual([4992]);
     expect(versions(4151)).toEqual([4151]);
+    const objs = pack('obj'); for (const id of [4753, 4757, 4990, 4759]) expect(objs.get(broken(id)!)).toBe(`${objs.get(versions(id)[1]!)!.replace('_100', '')}_broken`);
+    expect(broken(4151)).toBeUndefined();
 });

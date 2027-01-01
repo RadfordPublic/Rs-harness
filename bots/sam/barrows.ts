@@ -10,11 +10,13 @@ import { questing } from '../shared/quest';
 //   . bots/shared/busy.sh; bun --env-file=bots/sam/bot.env bots/sam/barrows.ts
 //   RUNS=10   that many runs in a row      BROTHERS=karil,ahrim   only these, without the chest
 const WHIP = 4151, STAFF = 1387, SPADE = 952, SHARK = 385, LAW = 563, AIR = 556, FIRE = 554, BLOOD = 565, SUPER_ATTACK = [149, 147, 145], PRAYER = [143, 141, 139];
-const BOW = 861, ARROWS = [892, 890, 886, 884, 882], BOW_GEAR = [[1149, 1163], [1731], [2503, 1113], [2497, 1079], [2491]];   // arrows and armour, best first
+const BOW = 861, ARROWS = [892, 890, 888, 886, 884, 882], BOW_GEAR = [[1149, 1163], [1731], [2503, 1113], [2497, 1079], [2491]];   // arrows and armour, best first
 /** Barrows armour becomes another item as it wears out: the new one, then four used ones. The broken one after those can't be worn. */
 const WORN: Record<number, number> = { 4753: 4976, 4757: 4988, 4759: 4994 };   // Verac's helm, brassard, plateskirt
 export const versions = (id: number): number[] => { const e = Object.entries(WORN).find(([n, used]) => id === +n || id >= used && id < used + 4); return e ? [+e[0], ...[0, 1, 2, 3].map(i => e[1] + i)] : [id]; };
-const HELM = [...versions(4753), 1163], AMULET = 1725, BODY = [...versions(4757), 3140], LEGS = [...versions(4759), 4087, 1079], SHIELD = [1187, 1201];   // Verac's, then dragon, then rune; amulet of strength
+/** The broken one of a Barrows piece, if it is one. */
+export const broken = (id: number): number | undefined => { const used = WORN[versions(id)[0]!]; return used && used + 4; };
+const HELM = [...versions(4753), 1163], AMULET = 1725, BODY = [...versions(4757), 3140, 1113], LEGS = [...versions(4759), 4087, 1079], SHIELD = [1187, 1201];   // Verac's, then dragon, then rune; amulet of strength
 const PRAYER_SET = [1718, 544, 542, 3839];   // holy symbol, monk's robes, god book: prayers last 1.8 times as long. He goes with the pieces he has
 /** What the chest counts of everything killed, and what the six brothers bring of it. More kills than that only cost prayer. */
 export const ENOUGH = 1000 - 2 * 98 - 4 * 115;
@@ -80,15 +82,28 @@ const main = () => runScript(async ({ bot, sdk }) => {
 
     /** Eats, and keeps these prayers up. None for the small things in the tunnels: they hardly hurt, and prayer is what runs out first. */
     async function care(prayers: PrayerName[]) {
-        await q.eat(60);
-        if (!prayers.length) { for (const p of sdk.getActivePrayers()) await bot.deactivatePrayer(p); return; }
+        for (const p of prayers) if (points() > 0 && !sdk.isPrayerActive(p)) await bot.activatePrayer(p);   // before he eats: every hit it does not stop is up to 20
+        await q.eat(lurking ? 75 : 60);
+        if (!prayers.length) for (const p of sdk.getActivePrayers()) await bot.deactivatePrayer(p);
         const pot = PRAYER.map(slot).find(Boolean);
-        if (points() < 25 && pot) { const had = points(); await sdk.sendUseItem(pot.slot, 1); await sdk.waitForCondition(() => points() > had, 2_000).catch(() => {}); }
+        if (points() < 25 && pot && (prayers.length || lurking)) { const had = points(); await sdk.sendUseItem(pot.slot, 1); await sdk.waitForCondition(() => points() > had, 2_000).catch(() => {}); }
+        if (!prayers.length) return;
         if (points() < 5) throw new Error('out of prayer');
         for (const p of prayers) if (!sdk.isPrayerActive(p)) await bot.activatePrayer(p);
     }
-    const wield = async (id: number) => { const all = versions(id), it = all.map(slot).find(Boolean); if (it) await bot.equipItem(it); if (!sdk.getEquipment().some(e => all.includes(e.id))) throw new Error(`could not put on ${id}`); };
+    async function wield(id: number) {
+        const all = versions(id), b = broken(id), on = (ids: number[]) => sdk.getEquipment().some(e => ids.includes(e.id));
+        for (let i = 0; i < 4 && !on(all); i++) {   // right after a potion, or with a window open, the game lets it pass
+            if (i) { await bot.closeInterface(); await sdk.waitForTicks(1); }
+            const it = all.map(slot).find(Boolean); if (it) await bot.equipItem(it); else break;
+        }
+        if (on(all)) return;
+        if (b && (held(b) || on([b]))) return say(`${id} has broken: on without it`);
+        throw new Error(`could not put on ${id}: ${q.last()}`);
+    }
     const wear = async (ids: number[]) => { for (const id of ids) await wield(id); };
+    /** The brother still loose in the tunnels: until he is dead there are always points for his prayer, and more health. */
+    let lurking: Brother | undefined;
     let extra = 0, MELEE: number[] = [], HOLY: number[] = [], main = WHIP, helm = 1163, owned = new Map<number, number>();
     /** Karil's magic level is 1, so without a whip Fire Wave is the way to him. */
     const byHand = (b: Brother) => b.whip && (main === WHIP || b !== BROTHERS.karil);
@@ -160,7 +175,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
         for (const left = new Set<number>(); ;) {
             await sdk.waitForTicks(2);
             const bro = Object.entries(BROTHERS).find(([, b]) => finds(b.npc));
-            if (bro) { await wield(byHand(bro[1]) ? main : STAFF); await kill(finds(bro[1].npc)!.index, bro[0], bro[1]); continue; }
+            if (bro) { await care([bro[1].pray]); await wield(byHand(bro[1]) ? main : STAFF); const n = finds(bro[1].npc); if (n && await kill(n.index, bro[0], bro[1]) && lurking === bro[1]) lurking = undefined; continue; }
             if (extra >= ENOUGH && !all) return;
             const n = sdk.getNearbyNpcs().filter(n => !left.has(n.index) && n.id >= 2031 && n.id <= 2037 && n.hp !== 0 && n.distance <= 2 && n.reachable !== false).sort((a, b) => a.distance - b.distance)[0];
             if (!n) return;
@@ -213,12 +228,12 @@ const main = () => runScript(async ({ bot, sdk }) => {
             await sdk.sendInteractLoc(c.x, c.z, c.id, 1); await sdk.waitForCondition(s => c.id === 6775 ? paid() : s.nearbyLocs.some(l => l.id === 6775), 6_000).catch(() => {});
         }
         await sdk.waitForTicks(1);
-        say(`CHEST: ${loot().filter(l => !before.has(l)).join(', ') || `nothing, ${q.last()}`}`);
+        const got = loot().filter(l => !before.has(l)).join(', '); say(got ? `CHEST: ${got}` : `NOTHING in the chest: ${q.last()}`);   // barrows.sh counts the lines with CHEST:
     }
 
     const BANK = { x: 3185, z: 3436 }, runs = only ? 1 : Number(process.env.RUNS ?? 1);
     for (let run = 1; run <= runs; run++) {
-        extra = 0; if (runs > 1) console.log(`=== run ${run} of ${runs} ===`);
+        extra = 0; lurking = undefined; if (runs > 1) console.log(`=== run ${run} of ${runs} ===`);
         await bot.closeInterface(); if (below()) throw new Error(`already in the crypts at ${q.h.pos()}`);
         await q.go(BANK, 'the bank', 3); await q.strip(); await wardrobe(); await q.dress(main === WHIP ? [helm, ...MELEE] : MELEE);
         const opened = owned.has(141) && owned.has(143);   // a 2-dose and a 1-dose potion do for a full one
@@ -241,7 +256,7 @@ const main = () => runScript(async ({ bot, sdk }) => {
                 tally.push(`${name}: ${r}`); if (r === 'tunnel') hidden = name;
                 await out(name);
             }
-            if (!only) { if (!hidden) throw new Error('no sarcophagus hides the tunnel'); const r = await crypt(hidden, true); if (r !== 'tunnel') throw new Error(`not in the tunnels, ${hidden}: ${r}, at ${q.h.pos()}: ${q.last()}`); say('in the tunnels'); await wear(MELEE); await toChest(); }
+            if (!only) { if (!hidden) throw new Error('no sarcophagus hides the tunnel'); const r = await crypt(hidden, true); if (r !== 'tunnel') throw new Error(`not in the tunnels, ${hidden}: ${r}, at ${q.h.pos()}: ${q.last()}`); say('in the tunnels'); lurking = BROTHERS[hidden]; await wear(MELEE); await toChest(); }
         } finally {
             console.log(`BROTHERS ${tally.join(', ') || 'none'}`);
             if (!q.dead() && me().worldX > 3400) await q.tele('varrock');   // he never stays out there
