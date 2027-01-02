@@ -66,6 +66,14 @@ function photo(b: string) {
     writeFileSync(`${dirname(publicFile)}/${file}`, readFileSync(`${DIR}/${from}`));
     return { src: file, hello: !!kind };
 }
+/** The post's clip from film.ts, with the still it ends on. */
+function clip(id: string) {
+    if (!existsSync(`${DIR}/cast/${id}.mp4`)) return;
+    const files = [`${id}.mp4`, `${id}.jpg`];
+    if (publicFile) for (const f of files) writeFileSync(`${dirname(publicFile)}/${f}`, readFileSync(`${DIR}/cast/${f}`));
+    const [src, poster] = files.map(f => publicFile ? f : `cast/${f}`);
+    return { src, poster };
+}
 const day = (at: string) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Australia/Melbourne' });
 const fresh = (state.episodes[0]?.events ?? []).map((e, i): Post => { const [title, text] = persona(e.bot).lines[e.kind](e); return { id: `new-${i}`, at: state.episodes[0]!.at, by: e.bot, item: ids.has(e.what) ? e.what : 'Coins', title, text, facts: [fact(e)] }; });
 const posts = [...(publicFile ? [] : fresh), ...NEWS, ...races(BOTS)].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
@@ -77,7 +85,7 @@ function scene({ file, alt }: Photo) {
 const kills = Map.groupBy(readKills(), k => k.monster);
 const data = {
     live: publicFile ? undefined : 'http://localhost:3000/?follow=', checked: day(at), skills, icons, team: { ...scene(TEAM), at: TEAM.at },
-    posts: await Promise.all(posts.map(async p => ({ ...p, at: day(p.at), photo: p.photo && scene(p.photo), item: (await icon(idOf(p.item))).k }))),
+    posts: await Promise.all(posts.map(async p => ({ ...p, at: day(p.at), photo: p.photo && scene(p.photo), clip: clip(p.id), loot: await Promise.all((p.loot ?? []).map(i => icon(idOf(i)))), item: (await icon(idOf(p.item))).k }))),
     queen: { ...QUEEN, kills: queen.kills, deaths: queen.deaths, photo: scene(QUEEN.photo), ...await drops(QUEEN.monster, queen.loot) },
     kills: await Promise.all([...kills].map(async ([monster, by]) => ({
         monster, by: by.toSorted((a, b) => b.kills - a.kills).map(({ bot, kills, deaths, note }) => ({ bot, kills, deaths, note })),
