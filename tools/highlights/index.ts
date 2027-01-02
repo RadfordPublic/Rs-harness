@@ -3,6 +3,7 @@ import { dirname } from 'path';
 import { loadProgress, saveProgress } from '../../bots/shared/progress';
 import { diff, type Event } from './events';
 import { readKills, readQueen, UNIQUES } from './kills';
+import { look } from './gear';
 import { NEWS, QUEEN, races, TEAM, type Photo, type Post } from './news';
 import { fact, fallback, FRIENDS, PERSONAS } from './personas';
 import { ABOUT, FOOT, HEAD, leak, TOP } from './public';
@@ -56,15 +57,15 @@ async function drops(monster: string, loot: Record<string, number>) {
             .sort((a, b) => b[2] - a[2]).map(([item, n]) => icon(item, n))),
     };
 }
-// Picked by hand into highlights/cast: <bot>-hello.jpg is the portrait from pose.ts, <bot>.jpg an older picture from the job (shots.ts).
+const wears = (b: string): string[] => existsSync(`${DIR}/cast/${b}-hello.json`) ? JSON.parse(readFileSync(`${DIR}/cast/${b}-hello.json`, 'utf8')) : [];
+// In highlights/cast: <bot>-hello.jpg is the portrait from film.ts, with its head in <bot>-face.jpg and what it wears in <bot>-hello.json, <bot>.jpg an older picture from the job (shots.ts).
 function photo(b: string) {
     const kind = ['-hello', ''].find(k => existsSync(`${DIR}/cast/${b}${k}.jpg`));
     if (kind === undefined) return;
-    const from = `cast/${b}${kind}.jpg`;
-    if (!publicFile) return { src: from, hello: !!kind };
-    const file = `${b}${kind}.jpg`;
-    writeFileSync(`${dirname(publicFile)}/${file}`, readFileSync(`${DIR}/${from}`));
-    return { src: file, hello: !!kind };
+    const files = [`${b}${kind}.jpg`, ...(kind ? [`${b}-face.jpg`] : [])];
+    if (publicFile) for (const f of files) writeFileSync(`${dirname(publicFile)}/${f}`, readFileSync(`${DIR}/cast/${f}`));
+    const [src, face] = files.map(f => publicFile ? f : `cast/${f}`);
+    return { src, face, hello: kind ? wears(b) : undefined };
 }
 /** The post's clip from film.ts, with the still it ends on. */
 function clip(id: string) {
@@ -106,7 +107,4 @@ if (bad) throw new Error(`not published: the page says "${bad}"`);
 writeFileSync(publicFile ?? `${DIR}/reel.html`, page);
 console.log(publicFile ? `Wrote ${publicFile}` : events.length ? `${events.length} new achievements since last time` : 'No new achievements since last time.');
 for (const p of publicFile ? [] : fresh) console.log(`  ${p.by}: ${p.facts[0]}`);
-for (const [b, { outfit }] of Object.entries(PERSONAS)) {
-    const missing = outfit.filter(o => bots[b] && ![...bots[b].bank!.map(x => x[0]), ...bots[b].inv!.map(x => x[1]), ...bots[b].worn!.map(x => x[1])].some(i => names.get(i) === o));
-    if (missing.length) console.log(`  ${b} no longer has ${missing.join(', ')}: update its outfit in personas.ts`);
-}
+for (const b of Object.keys(PERSONAS)) if (bots[b] && String(look(b).worn) !== String(wears(b))) console.log(`  ${b} has better gear than in its portrait: run film.ts portraits`);

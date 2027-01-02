@@ -52,10 +52,11 @@ When you exit Claude Code, your bots are copied back into `bots/` here. Commit t
 
 - **`.\highlights.ps1`** (or `./highlights.sh`) opens your bots' forum: updates and race results, highscores, quest journals, boss kills, and a
   profile for each bot with its gear, inventory and bank, plus what each one achieved since you last ran it. Item pictures need the server running.
-  Portraits: `tools/highlights/pose.ts`; other photos: `shots.ts`; new posts: `news.ts`.
+  Other photos: `tools/highlights/shots.ts`; new posts: `news.ts`.
   It only reads files, so it's safe while bots play. Personalities are in `tools/highlights/personas.ts`; tests: `bun test ./tools/highlights`.
   `bun tools/highlights/index.ts --public <index.html>` writes the version for a website, with no links to this PC.
-  Clips: `bun tools/highlights/film.ts <post id>` films a scene written in that file, in the best gear the bot owns (needs the 3D view running).
+  Clips: `bun tools/highlights/film.ts <post id>` films a scene written in that file, in the best gear the bot owns, and
+  `bun tools/highlights/film.ts portraits` retakes the profile pictures and team photo. Both need the 3D view running, and no bot has to stop.
 - **`.\social.ps1`** lets the bots talk: Claude reads the world chat, answers in character, and lets the sellers change
   their real Grand Exchange prices (1 to 50 gp). The scripts keep doing the playing. It uses your Claude plan, at most 20
   short Haiku calls an hour (`$env:HOURLY`), and only while its window is open. Tests: `bun test ./tools/social.test.ts`.

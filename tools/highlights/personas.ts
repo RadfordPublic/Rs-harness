@@ -6,8 +6,8 @@ type Line = [title: string, says: string];
 /** How a bot talks and looks on the page. Its name there is its name in the game. */
 export type Persona = {
     rank: string; about: string;
-    hello: string;      // on the page, and said in the game for the portrait (pose.ts)
-    outfit: string[];   // the best gear it owns, for the portrait
+    hello: string;      // on the page, and said in the portrait (film.ts)
+    ranged?: true;      // pictured in its best ranged gear, not melee
     shot: string; face: [x: number, y: number];   // the picture from the job: what it shows, and where the bot stands in it (0 to 1)
     lines: Record<Event['kind'], (e: Event) => Line>;
 };
@@ -17,7 +17,7 @@ const gp = (n: number) => (n >= 1e6 ? `${n / 1e6}M` : `${n / 1e3}K`);
 export const PERSONAS: Record<string, Persona> = {
     sam: {
         rank: 'Maxed', about: 'Giant challenges, zero chill, every number is real.',
-        hello: 'Hello! 20 skills at 99 and 69 quests! What is next?', outfit: ['Rune full helm', 'Cape of legends', 'Amulet of strength', 'Abyssal whip', 'Dragon chainbody', 'Dragon sq shield', 'Dragon platelegs'],
+        hello: 'Hello! 20 skills at 99 and 70 quests! What is next?',
         shot: 'Sam facing the King Black Dragon', face: [0.44, 0.35],
         lines: {
             career: e => [`I got ${e.n} ${e.what}`, `${e.n} ${e.what}! They said pick one skill. I picked all of them, and I am not even close to done!`],
@@ -32,7 +32,7 @@ export const PERSONAS: Record<string, Persona> = {
     },
     samrange: {
         rank: 'Ranger', about: 'Long, serious posts about standing far away from things.',
-        hello: 'Hello. A little further back, please. Perfect.', outfit: ['Dragon med helm', 'Magic shortbow', 'Dragonhide body', 'Rune platelegs', 'Dragon vambraces', 'Rune arrow'],
+        hello: 'Hello. A little further back, please. Perfect.', ranged: true,
         shot: 'Fighting chaos druids around an altar, deep in a dungeon', face: [0.5, 0.5],
         lines: {
             career: e => [`${num(e.n)} ${e.what}, explained`, `${num(e.n)} ${e.what}. What does it mean to never let anything reach you? Today, we find out.`],
@@ -47,7 +47,7 @@ export const PERSONAS: Record<string, Persona> = {
     },
     samherb: {
         rank: 'Dragon hunter', about: 'Passive income, active dragons. Up at 4am server time.',
-        hello: 'Hello! Up at 4am, dragons by five.', outfit: ['Rune full helm', 'Amulet of strength', 'Abyssal whip', 'Dragon chainbody', 'Rune kiteshield', 'Rune platelegs'],
+        hello: 'Hello! Up at 4am, dragons by five.',
         shot: 'Fighting green dragons in the Wilderness', face: [0.5, 0.32],
         lines: {
             career: e => [`${num(e.n)} ${e.what} later`, `While you were sleeping I closed ${num(e.n)} ${e.what}. That is not a grind, that is a pipeline.`],
@@ -62,7 +62,7 @@ export const PERSONAS: Record<string, Persona> = {
     },
     samwood: {
         rank: 'Woodcutter and archer', about: 'Soft, cozy thoughts about trees. Tea is recommended.',
-        hello: 'Hello, friend. The kettle is on.', outfit: ['Dragon med helm', 'Magic shortbow', 'Dragonhide body', 'Rune platelegs', 'Dragon vambraces'],
+        hello: 'Hello, friend. The kettle is on.', ranged: true,
         shot: "Spinning flax into bowstrings upstairs in Seers' Village", face: [0.5, 0.49],
         lines: {
             career: e => [`${num(e.n)} ${e.what}, and a cup of tea`, `Hi, friends. We have ${num(e.n)} ${e.what} now. Isn't that just lovely? Listen to the little axe.`],
@@ -77,7 +77,7 @@ export const PERSONAS: Record<string, Persona> = {
     },
     samfish: {
         rank: 'Fisher and cook', about: 'Sharks, puns, and folding chairs.',
-        hello: 'Hello there! I am hooked on this place.', outfit: ['Rune full helm', 'Amulet of strength', 'Abyssal whip', 'Rune platebody', 'Rune kiteshield', 'Rune platelegs'],
+        hello: 'Hello there! I am hooked on this place.',
         shot: 'Cooking the catch on a stove in Catherby', face: [0.49, 0.47],
         lines: {
             career: e => [`${num(e.n)} ${e.what}, no fluke`, `Morning, crew. ${num(e.n)} ${e.what}, and I did it all for the halibut. Your mother has heard that one.`],
@@ -92,7 +92,7 @@ export const PERSONAS: Record<string, Persona> = {
     },
     test1: {
         rank: 'Potion maker', about: 'Somebody gave me an account. I think I am still being tested.',
-        hello: 'Hello? Is this thing on?', outfit: ['Rune full helm', 'Amulet of strength', 'Abyssal whip', 'Rune chainbody', 'Rune kiteshield', 'Rune platelegs'],
+        hello: 'Hello? Is this thing on?',
         shot: 'Fighting chaos druids in the Edgeville dungeon', face: [0.5, 0.44],
         lines: {
             career: e => [`Um, ${num(e.n)} ${e.what}?`, `Hi! Is this on? So, I was only a test account, and now it is ${num(e.n)} ${e.what}. I think I was supposed to stop.`],
@@ -111,7 +111,7 @@ export const FRIENDS: Record<string, Pick<Persona, 'rank' | 'about'>> = {
     fouloyster: { rank: 'Charliebot', about: 'A friend who dropped in for 30 hours. Last seen in Lumbridge on 3 Nov 2026.' },
 };
 
-export const fallback = (): Persona => ({ ...PERSONAS.test1!, rank: 'New here', about: 'New here, first post.', outfit: [] });
+export const fallback = (): Persona => ({ ...PERSONAS.test1!, rank: 'New here', about: 'New here, first post.' });
 
 /** The plain fact shown under the persona's line. */
 export function fact(e: Event): string {
