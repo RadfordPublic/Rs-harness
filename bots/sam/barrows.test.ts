@@ -1,7 +1,7 @@
 import { findLongPath } from '../../sdk/pathfinding';
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'fs';
-import { answer, BROTHERS, doorAt, ENOUGH, nextDoor, PASSAGES, roomAt, versions } from './barrows';
+import { answer, broken, BROTHERS, doorAt, DRINK, ENOUGH, nextDoor, PASSAGES, potions, roomAt, versions } from './barrows';
 
 const root = `${import.meta.dir}/../../server/content`;
 const pack = (kind: string) => new Map([...readFileSync(`${root}/pack/${kind}.pack`, 'utf8').matchAll(/^(\d+)=(\S+)/gm)].map(m => [Number(m[1]), m[2]!]));
@@ -44,6 +44,13 @@ test('stops hunting where the chest stops counting', () => {
     const most = Number(readFileSync(`${root}/scripts/minigames/game_barrows/scripts/barrows.rs2`, 'utf8').match(/%barrows_killed_monster = min\((\d+)/)![1]);
     expect(levels.length).toBe(6); expect(ENOUGH).toBe(most - levels.reduce((a, l) => a + l, 0));
 });
+test('drinks before one drain could take the last point, and uses up part-full potions', () => {
+    const drain = Number(readFileSync(`${root}/scripts/minigames/game_barrows/configs/barrows.constant`, 'utf8').match(/\^barrows_drain = (\d+)/)![1]);
+    expect(DRINK).toBeGreaterThan(drain + 5);
+    expect(potions(8, 63, 34)).toEqual([[139, 2], [141, 6], [143, 1]]);
+    expect(potions(6, 1, 0)).toEqual([[139, 5], [141, 1]]);
+    expect(potions(8, 0, 0)).toEqual([[139, 8]]);
+});
 test('every passage can be walked from door to door', () => {
     for (const [letter, a, sa, b, sb] of PASSAGES) for (const [from, to] of [[doorAt(a, sa)[0], doorAt(b, sb)[0]], [doorAt(b, sb)[0], doorAt(a, sa)[0]]] as const) {
         const end = findLongPath(0, from.x, from.z, to.x, to.z, 500).at(-1);
@@ -55,4 +62,6 @@ test('worn Barrows armour is still the same piece, until it is broken', () => {
     expect(versions(4990)).toEqual([4757, 4988, 4989, 4990, 4991]);
     expect(versions(4992)).toEqual([4992]);
     expect(versions(4151)).toEqual([4151]);
+    const objs = pack('obj'); for (const id of [4753, 4757, 4990, 4759]) expect(objs.get(broken(id)!)).toBe(`${objs.get(versions(id)[1]!)!.replace('_100', '')}_broken`);
+    expect(broken(4151)).toBeUndefined();
 });
