@@ -1,9 +1,12 @@
 import { mkdirSync, writeFileSync } from 'fs';
 import puppeteer from '../../rs-sdk/node_modules/puppeteer';
 import { look, SEQ } from './gear';
+import { TEAM } from './news';
+import { PERSONAS } from './personas';
 
 // Films a story in the 3D viewer (needs it on :3000) with a made-up world feed, so the real bots and the game server aren't touched.
 //   bun tools/highlights/film.ts barrows-seventeen    writes highlights/cast/<post id>.mp4 and .jpg
+//   bun tools/highlights/film.ts portraits            writes <bot>-hello.jpg and <bot>-face.jpg for each bot, what it wears in <bot>-hello.json, and team.jpg
 const DIR = `${import.meta.dir}/../../highlights/cast`, TICK = 600, [W, H] = [960, 540], ZOOM = 1.6;   // the viewer's lens is wide, so only the middle is filmed
 type Rec = Record<string, unknown>;
 type Beat = { me?: Rec; foe?: Rec; w?: Rec[]; gone?: boolean; cam?: [distance: number, yaw: number, pitch: number, turn?: number] };   // yaw 0 looks north, 512 east; turn is per second
@@ -27,26 +30,33 @@ const SCENES: Record<string, Scene> = {
         0: { cam: [3.4, 1000, -170, 12], me: go('W') }, 1: { me: { ...go('W'), fe: FOE }, foe: { ...go('E'), fe: ME } }, 2: { foe: { sy: 'I knew they could not trap me here for long!' } }, 5: { foe: { sy: 'I knew they could not trap me here for long!' } },
         7: { cam: [2.6, 1260, -130, -12], me: { ch: 'There is a strange wisdom in my mind!' } }, 10: { gone: true, cam: [4.2, 1150, -230, -14], me: { ...act('zaros_vertical_casting'), fe: -1, ...look2(3229, 9314) } }, 11: { w: [{ e: 'ma', x: 3229, z: 9314, l: 0, id: 369, h: 0, d: 0 }] }, 13: { me: act('emote_cheer') } } },
 };
-export async function film(id: string, out = DIR) {
-    const s = SCENES[id]; if (!s) throw new Error(`no scene for ${id}`);
-    mkdirSync(out, { recursive: true });
-    const [x, z, l] = s.at, lines = Object.values(s.beats).flatMap(b => [b.me?.ch, b.foe?.sy]).filter(Boolean);
+type Actor = Pick<Scene, 'bot' | 'at' | 'face'>;
+/** Opens the viewer on a set with these bots (the first is followed), and hands it over. */
+async function stage<T>(actors: Actor[], lines: (string | undefined)[], [width, height]: [number, number], shoot: (page: puppeteer.Page, tick: (o: object) => void) => Promise<T>, foe?: Scene['foe']) {
+    const [x, z, l] = actors[0]!.at;
     let feed: { send(s: string): unknown } | undefined, k = 100, set = false;
     const send = (o: object) => feed?.send(JSON.stringify(o)), tick = (o: object) => send({ t: 'tick', k: ++k, ms: TICK, ...o });
     const server = Bun.serve({ port: 0, fetch: (r, s) => s.upgrade(r) ? undefined : new Response('film set'), websocket: {
-        open(ws) { feed = ws; send({ t: 'hello', v: 2, rev: 289, tick: k, tickMs: TICK, players: 1 }); },
+        open(ws) { feed = ws; send({ t: 'hello', v: 2, rev: 289, tick: k, tickMs: TICK, players: actors.length }); },
         message(_, m) {
             const o = JSON.parse(String(m));
-            if (o.t === 'roster') send({ t: 'roster', k, p: [[1, 'A', x, z, l, 126]], npcs: 1 });
-            if (o.t === 'sub' && o.w && !set) { set = true; tick({ reset: 1, w: [{ e: 'za', x: (x & ~7) - 24, z: (z & ~7) - 24, w: 56, h: 56, r: 1 }], p: [{ i: 1, f: 1, x, z, l, ap: look(s.bot).ap, ...look2(...s.face) }], n: s.foe && [{ i: FOE, f: 1, t: s.foe.type, x: s.foe.at[0], z: s.foe.at[1], l, ...look2(x, z) }] }); }   // it asks again when the camera moves, and the scene mustn't start over
+            if (o.t === 'roster') send({ t: 'roster', k, p: actors.map(({ at }, i) => [i + 1, String.fromCharCode(65 + i), ...at, 126]), npcs: 1 });
+            if (o.t === 'sub' && o.w && !set) { set = true; tick({ reset: 1, w: [{ e: 'za', x: (x & ~7) - 24, z: (z & ~7) - 24, w: 56, h: 56, r: 1 }], p: actors.map(({ bot, at: [x, z, l], face }, i) => ({ i: i + 1, f: 1, x, z, l, ap: look(bot).ap, ...look2(...face) })), n: foe && [{ i: FOE, f: 1, t: foe.type, x: foe.at[0], z: foe.at[1], l, ...look2(x, z) }] }); }   // it asks again when the camera moves, and the scene mustn't start over
         } } });
     const browser = await puppeteer.launch({ headless: true, args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
     try {
-        const page = await browser.newPage(); await page.setViewport({ width: W * ZOOM, height: H * ZOOM });
+        const page = await browser.newPage(); await page.setViewport({ width, height });
         // Only hit numbers and its own lines may show.
-        await page.evaluateOnNewDocument(`for (const k of ['fillText', 'strokeText']) { const f = CanvasRenderingContext2D.prototype[k]; CanvasRenderingContext2D.prototype[k] = function (t, ...a) { if (/^\\d+$/.test(t) || ${JSON.stringify(lines)}.some(l => l.toLowerCase().includes(String(t).trim().toLowerCase()) && String(t).trim().length > 1)) f.call(this, t, ...a); }; }`);
+        await page.evaluateOnNewDocument(`for (const k of ['fillText', 'strokeText']) { const f = CanvasRenderingContext2D.prototype[k]; CanvasRenderingContext2D.prototype[k] = function (t, ...a) { if (/^\\d+$/.test(t) || ${JSON.stringify(lines.filter(Boolean))}.some(l => l.toLowerCase().includes(String(t).trim().toLowerCase()) && String(t).trim().length > 1)) f.call(this, t, ...a); }; }`);
         await page.goto(`http://localhost:3000/?follow=A&live=ws://localhost:${server.port}`);
         await page.waitForFunction('window.mapViewer?.live?.followSlot >= 0', { timeout: 30_000 }); await page.keyboard.press('F1');
+        return await shoot(page, tick);
+    } finally { await browser.close(); server.stop(true); }
+}
+export async function film(id: string, out = DIR) {
+    const s = SCENES[id]; if (!s) throw new Error(`no scene for ${id}`);
+    mkdirSync(out, { recursive: true });
+    return stage([s], Object.values(s.beats).flatMap(b => [b.me?.ch, b.foe?.sy] as (string | undefined)[]), [W * ZOOM, H * ZOOM], async (page, tick) => {
         await page.evaluate(`window.cam = ${JSON.stringify(s.beats[0]!.cam)}; window.cut = performance.now();
             const cs = [...document.querySelectorAll('canvas')].filter(c => c.width === ${W * ZOOM}).reverse(), o = document.createElement('canvas'), g = o.getContext('2d'); o.width = ${W}; o.height = ${H}; window.film = o; g.filter = 'brightness(1.45) contrast(1.05)';
             (function f() { const m = mapViewer, [d, y, p, t = 0] = cam; m.live.orbitDistance = d; m.camera.yaw = y + t * (performance.now() - cut) / 1000; m.camera.pitch = p; for (const c of cs) g.drawImage(c, ${-W * (ZOOM - 1) / 2}, ${-H * (ZOOM - 1) / 2}); requestAnimationFrame(f); })()`);
@@ -64,6 +74,28 @@ export async function film(id: string, out = DIR) {
         const bytes = (u: string) => Buffer.from(u.slice(u.indexOf(',') + 1), 'base64');
         writeFileSync(`${out}/${id}.mp4`, bytes(video)); writeFileSync(`${out}/${id}.jpg`, bytes(stills.at(-1)!));
         return stills.map(bytes);
-    } finally { await browser.close(); server.stop(true); }
+    }, s.foe);
 }
-if (import.meta.main) { const [id, out] = process.argv.slice(2); const stills = await film(id!, out); if (out) stills.forEach((b, i) => writeFileSync(`${out}/${id}-${String(i).padStart(2, '0')}.jpg`, b)); console.log(id, 'ok'); }
+/** On the roof of Lumbridge Castle, facing west: each bot saying hello, then all of them in TEAM's order. */
+async function portraits(out = DIR) {
+    mkdirSync(out, { recursive: true });
+    const cast = Object.entries(PERSONAS), snap = (page: puppeteer.Page, file: string, clip?: puppeteer.ScreenshotClip) => page.screenshot({ path: `${out}/${file}`, type: 'jpeg', quality: 86, clip });
+    const aim = async (page: puppeteer.Page, [d, y, p, fov]: number[]) => {
+        await page.evaluate(`(function f() { const m = mapViewer; m.live.orbitDistance = ${d}; m.camera.yaw = ${y}; m.camera.pitch = ${p}; m.camera.fov = ${fov}; requestAnimationFrame(f); })()`);
+        await Bun.sleep(7000);   // the map streams in
+    };
+    await stage([{ bot: cast[0]![0], at: [3208, 3222, 2], face: [3200, 3221] }], cast.map(([, p]) => p.hello), [900, 600], async (page, tick) => {
+        await aim(page, [4, 540, -40, 29]);
+        const looks = cast.map(([bot, { hello }]) => ({ bot, hello, ...look(bot) }));
+        // Heads first: a greeting stays up for about three seconds.
+        for (const { bot, ap } of looks) { tick({ p: [{ i: 1, ap }] }); await Bun.sleep(1200); await snap(page, `${bot}-face.jpg`, { x: 370, y: 36, width: 160, height: 160 }); }
+        for (const { bot, hello, ap, worn } of looks) {
+            tick({ p: [{ i: 1, ap, ch: hello }] }); await Bun.sleep(1200);
+            await snap(page, `${bot}-hello.jpg`); writeFileSync(`${out}/${bot}-hello.json`, JSON.stringify(worn));
+        }
+    });
+    const mid = TEAM.at.findIndex(([b]) => b === 'sam'), row = TEAM.at.map(([bot], i): Actor => ({ bot, at: [3208, 3219 + mid - i, 2], face: [3200, 3219 + mid - i] }));
+    await stage([row[mid]!, ...row.filter((_, i) => i !== mid)], [], [1826, 855], async page => { await aim(page, [6, 512, -40, 35.7]); await snap(page, 'team.jpg', { x: 226, y: 0, width: 1600, height: 705 }); });
+}
+if (import.meta.main && process.argv[2] === 'portraits') await portraits(process.argv[3]);
+else if (import.meta.main) { const [id, out] = process.argv.slice(2); const stills = await film(id!, out); if (out) stills.forEach((b, i) => writeFileSync(`${out}/${id}-${String(i).padStart(2, '0')}.jpg`, b)); console.log(id, 'ok'); }

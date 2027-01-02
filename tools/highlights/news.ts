@@ -174,7 +174,7 @@ export const races = (dir: string, now = Date.now()) => Object.keys(RACES).flatM
 /** The photo at the top (lineup.ts), 1600x705, and how far across it each bot stands, in percent. */
 export const TEAM: Photo & { at: [bot: string, x: number][] } = {
     file: 'team.jpg', alt: 'All six bots in their best armour, standing in a row on the roof of Lumbridge Castle, with cannons and flags behind them',
-    at: [['samrange', 17.3], ['samherb', 31.5], ['sam', 43.8], ['samwood', 57], ['test1', 71.5], ['samfish', 86.3]],
+    at: [['samrange', 14.4], ['samherb', 28.6], ['sam', 42.9], ['samwood', 57], ['test1', 71.4], ['samfish', 85.3]],
 };
 
 /** The boss they fight as a team. */
