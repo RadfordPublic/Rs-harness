@@ -9,14 +9,25 @@ import { PERSONAS } from './personas';
 //   bun tools/highlights/film.ts portraits            writes <bot>-hello.jpg and <bot>-face.jpg for each bot, what it wears in <bot>-hello.json, and team.jpg
 const DIR = `${import.meta.dir}/../../highlights/cast`, TICK = 600, [W, H] = [960, 540], ZOOM = 1.6;   // the viewer's lens is wide, so only the middle is filmed
 type Rec = Record<string, unknown>;
-type Beat = { me?: Rec; foe?: Rec; w?: Rec[]; gone?: boolean; cam?: [distance: number, yaw: number, pitch: number, turn?: number] };   // yaw 0 looks north, 512 east; turn is per second
-type Scene = { bot: string; at: [x: number, z: number, level: number]; face: [number, number]; foe?: { type: number; at: [number, number] }; beats: Record<number, Beat>; ticks: number };
+type Beat = { me?: Rec; pal?: Rec; foe?: Rec; w?: Rec[]; gone?: boolean; cam?: [distance: number, yaw: number, pitch: number, turn?: number] };   // yaw 0 looks north, 512 east; turn is per second
+type Scene = { bot: string; at: [x: number, z: number, level: number]; face: [number, number]; pal?: Pick<Scene, 'bot' | 'at' | 'face'>; foe?: { type: number; at: [number, number] }; beats: Record<number, Beat>; ticks: number };
 const DIR8 = { NW: 0, N: 1, NE: 2, W: 3, E: 4, SW: 5, S: 6, SE: 7 }, FOE = 50, ME = 32769;
 const go = (...d: (keyof typeof DIR8)[]) => ({ m: d.map(k => DIR8[k]) }), act = (name: string) => ({ an: [SEQ.get(name)!, 0] }), look2 = (x: number, z: number) => ({ fs: [x * 2 + 1, z * 2 + 1] });
 const hit = (n: number, left: number) => ({ hm: [[n, n ? 1 : 0]], hp: [left, 100] });
 const WHIP = 'slayer_abyssal_whip_attack', CHEST = { x: 3551, z: 9695, l: 0, s: 10, r: 0 };
 const rock = (x: number, z: number, d = 0) => ({ e: 'ma', x, z, l: 0, id: 60, h: 0, d });
 const SCENES: Record<string, Scene> = {
+    'barrows-850': { bot: 'samfish', at: [3549, 9693, 0], face: [3553, 9693], foe: { type: 2027, at: [3553, 9693] }, ticks: 17, beats: {
+        0: { cam: [3.1, 40, -230, 14] }, 1: { me: { ...go('E'), fe: FOE, ch: 'Cod you not!' }, foe: { ...go('W'), fe: ME } }, 2: { foe: act('barrows_war_spear_stab') }, 3: { me: hit(18, 82) }, 4: { me: act(WHIP), foe: hit(29, 62) },
+        6: { me: act(WHIP), foe: hit(31, 27) }, 8: { me: act(WHIP), foe: hit(27, 0) }, 9: { foe: act('human_death') }, 10: { me: { ...go('E'), fe: -1, ...look2(3551, 9696) } },
+        11: { gone: true, cam: [3.1, 180, -260, -16], me: act('human_openchest') }, 12: { w: [{ e: 'la', ...CHEST, id: 6775 }] }, 13: { me: { ...act('emote_dance'), ch: 'What a catch!' } } } },
+    'samrange-rescue': { bot: 'samrange', at: [3550, 9693, 0], face: [3553, 9693], pal: { bot: 'samwood', at: [3543, 9693, 0], face: [3550, 9693] }, foe: { type: 2025, at: [3553, 9693] }, ticks: 18, beats: {
+        0: { cam: [3.2, 60, -240, 10], me: { fe: FOE }, foe: { fe: ME } }, 1: { me: act('barrows_repeating_crossbow_fire'), foe: hit(12, 60) }, 2: { foe: act('barrows_quarterstaff_attack') }, 3: { me: { ...hit(28, 30), ch: 'A little further back, please.' } },
+        4: { me: act('barrows_repeating_crossbow_fire'), foe: hit(0, 60) }, 5: { foe: act('barrows_quarterstaff_attack') }, 6: { me: hit(30, 0) }, 7: { me: { ...act('human_death'), fe: -1 } }, 9: { gone: true, pal: go('E', 'E') }, 10: { pal: go('E', 'E') }, 11: { pal: go('E', 'E') },
+        12: { pal: act('human_pickupfloor') }, 13: { pal: { ch: 'I have your things, friend.' } } } },
+    'test1-desert-treasure': { bot: 'test1', at: [3232, 9315, 0], face: [3228, 9314], foe: { type: 1971, at: [3228, 9314] }, ticks: 17, beats: {
+        0: { cam: [3.2, 1240, -150, -14], me: { fe: FOE }, foe: { fe: ME } }, 2: { me: { ch: 'Hi! Is this the test?' } }, 6: { gone: true, cam: [3.6, 1000, -200, 16], me: { ...act('zaros_vertical_casting'), fe: -1, ...look2(3229, 9314) } }, 7: { w: [{ e: 'ma', x: 3229, z: 9314, l: 0, id: 369, h: 0, d: 0 }] },
+        9: { me: { ch: 'Oh! Ice!' } }, 11: { me: { ...act('zaros_vertical_casting'), ...look2(3235, 9312) } }, 12: { w: [{ e: 'ma', x: 3235, z: 9312, l: 0, id: 369, h: 0, d: 0 }] }, 14: { me: { ch: 'How do I turn it off?' } } } },
     'barrows-seventeen': { bot: 'samherb', at: [3549, 9693, 0], face: [3553, 9693], foe: { type: 2026, at: [3553, 9693] }, ticks: 17, beats: {
         0: { cam: [3.1, 60, -230, 12] }, 1: { me: { ...go('E'), fe: FOE }, foe: { ...go('W'), fe: ME, sy: 'You dare disturb my rest!' } }, 2: { me: act(WHIP), foe: hit(21, 70) },
         3: { foe: act('barrow_dharok_crush') }, 4: { me: hit(0, 96) }, 5: { me: act(WHIP), foe: hit(24, 40) }, 7: { me: act(WHIP), foe: hit(34, 0) }, 8: { foe: act('human_death') },
@@ -56,7 +67,7 @@ async function stage<T>(actors: Actor[], lines: (string | undefined)[], [width, 
 export async function film(id: string, out = DIR) {
     const s = SCENES[id]; if (!s) throw new Error(`no scene for ${id}`);
     mkdirSync(out, { recursive: true });
-    return stage([s], Object.values(s.beats).flatMap(b => [b.me?.ch, b.foe?.sy] as (string | undefined)[]), [W * ZOOM, H * ZOOM], async (page, tick) => {
+    return stage(s.pal ? [s, s.pal] : [s], Object.values(s.beats).flatMap(b => [b.me?.ch, b.pal?.ch, b.foe?.sy] as (string | undefined)[]), [W * ZOOM, H * ZOOM], async (page, tick) => {
         await page.evaluate(`window.cam = ${JSON.stringify(s.beats[0]!.cam)}; window.cut = performance.now();
             const cs = [...document.querySelectorAll('canvas')].filter(c => c.width === ${W * ZOOM}).reverse(), o = document.createElement('canvas'), g = o.getContext('2d'); o.width = ${W}; o.height = ${H}; window.film = o; g.filter = 'brightness(1.45) contrast(1.05)';
             (function f() { const m = mapViewer, [d, y, p, t = 0] = cam; m.live.orbitDistance = d; m.camera.yaw = y + t * (performance.now() - cut) / 1000; m.camera.pitch = p; for (const c of cs) g.drawImage(c, ${-W * (ZOOM - 1) / 2}, ${-H * (ZOOM - 1) / 2}); requestAnimationFrame(f); })()`);
@@ -66,7 +77,8 @@ export async function film(id: string, out = DIR) {
         for (let i = 0; i < s.ticks; i++) {
             const b = s.beats[i] ?? {};
             if (b.cam) await page.evaluate(`cam = ${JSON.stringify(b.cam)}; cut = performance.now()`);
-            tick({ p: b.me && [{ i: 1, ...b.me }], n: b.foe && [{ i: FOE, ...b.foe }], rn: b.gone ? [FOE] : undefined, w: b.w });
+            const p = [b.me && { i: 1, ...b.me }, b.pal && { i: 2, ...b.pal }].filter(Boolean);
+            tick({ p: p.length ? p : undefined, n: b.foe && [{ i: FOE, ...b.foe }], rn: b.gone ? [FOE] : undefined, w: b.w });
             await Bun.sleep(TICK);
             stills.push(await page.evaluate(`film.toDataURL('image/jpeg', .85)`) as string);
         }

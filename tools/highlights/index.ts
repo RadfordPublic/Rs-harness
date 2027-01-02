@@ -59,30 +59,28 @@ async function drops(monster: string, loot: Record<string, number>) {
 }
 const wears = (b: string): string[] => existsSync(`${DIR}/cast/${b}-hello.json`) ? JSON.parse(readFileSync(`${DIR}/cast/${b}-hello.json`, 'utf8')) : [];
 // In highlights/cast: <bot>-hello.jpg is the portrait from film.ts, with its head in <bot>-face.jpg and what it wears in <bot>-hello.json, <bot>.jpg an older picture from the job (shots.ts).
+/** A picture or clip out of highlights/cast, copied beside a public page. Its link changes when the file does, so browsers don't keep showing the old one. */
+function media(file: string) {
+    if (!publicFile) return `cast/${file}`;
+    const bytes = readFileSync(`${DIR}/cast/${file}`);
+    writeFileSync(`${dirname(publicFile)}/${file}`, bytes);
+    return `${file}?v=${Bun.hash(bytes).toString(36)}`;
+}
 function photo(b: string) {
     const kind = ['-hello', ''].find(k => existsSync(`${DIR}/cast/${b}${k}.jpg`));
     if (kind === undefined) return;
-    const files = [`${b}${kind}.jpg`, ...(kind ? [`${b}-face.jpg`] : [])];
-    if (publicFile) for (const f of files) writeFileSync(`${dirname(publicFile)}/${f}`, readFileSync(`${DIR}/cast/${f}`));
-    const [src, face] = files.map(f => publicFile ? f : `cast/${f}`);
-    return { src, face, hello: kind ? wears(b) : undefined };
+    return { src: media(`${b}${kind}.jpg`), face: kind ? media(`${b}-face.jpg`) : undefined, hello: kind ? wears(b) : undefined };
 }
 /** The post's clip from film.ts, with the still it ends on. */
 function clip(id: string) {
     if (!existsSync(`${DIR}/cast/${id}.mp4`)) return;
-    const files = [`${id}.mp4`, `${id}.jpg`];
-    if (publicFile) for (const f of files) writeFileSync(`${dirname(publicFile)}/${f}`, readFileSync(`${DIR}/cast/${f}`));
-    const [src, poster] = files.map(f => publicFile ? f : `cast/${f}`);
-    return { src, poster };
+    return { src: media(`${id}.mp4`), poster: media(`${id}.jpg`) };
 }
 const day = (at: string) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Australia/Melbourne' });
 const fresh = (state.episodes[0]?.events ?? []).map((e, i): Post => { const [title, text] = persona(e.bot).lines[e.kind](e); return { id: `new-${i}`, at: state.episodes[0]!.at, by: e.bot, item: ids.has(e.what) ? e.what : 'Coins', title, text, facts: [fact(e)] }; });
 const posts = [...(publicFile ? [] : fresh), ...NEWS, ...races(BOTS)].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 const queen = readQueen();
-function scene({ file, alt }: Photo) {
-    if (publicFile) writeFileSync(`${dirname(publicFile)}/${file}`, readFileSync(`${DIR}/cast/${file}`));
-    return { src: publicFile ? file : `cast/${file}`, alt };
-}
+const scene = ({ file, alt }: Photo) => ({ src: media(file), alt });
 const kills = Map.groupBy(readKills(), k => k.monster);
 const data = {
     live: publicFile ? undefined : 'http://localhost:3000/?follow=', checked: day(at), skills, icons, team: { ...scene(TEAM), at: TEAM.at },
